@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="BOSS直聘极速原生海投引擎">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a1114"/>
+      <stop offset="52%" stop-color="#0f1d22"/>
+      <stop offset="100%" stop-color="#091316"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="18%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#00bebd" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#00bebd" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="86%" cy="76%" r="46%">
+      <stop offset="0%" stop-color="#00e5df" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#00e5df" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00e5df"/>
+      <stop offset="100%" stop-color="#00bebd"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.075"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.025"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00bebd" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- 背景与网格 -->
+  <rect width="1200" height="360" rx="22" fill="url(#bg)"/>
+  <rect width="1200" height="360" rx="22" fill="url(#grid)"/>
+  <rect width="1200" height="360" rx="22" fill="url(#glow1)"/>
+  <rect width="1200" height="360" rx="22" fill="url(#glow2)"/>
+  <rect x="1" y="1" width="1198" height="358" rx="21" fill="none" stroke="#00bebd" stroke-opacity="0.24" stroke-width="1.5"/>
+
+  <!-- 左侧标题区 -->
+  <g transform="translate(64, 56)">
+    <!-- 顶部标签 -->
+    <rect x="0" y="0" width="276" height="30" rx="15" fill="#00bebd" fill-opacity="0.14" stroke="#00bebd" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="18" cy="15" r="4.5" fill="#00e5df"/>
+    <text x="32" y="19.5" fill="#7ff2ef" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="600" letter-spacing="0.4">油猴脚本 · v2.1.8 · 免费开源 · 禁止商用</text>
+
+    <!-- 主标题 -->
+    <text x="0" y="92" fill="#f3f9fa" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.5">BOSS直聘 极速原生海投引擎</text>
+    <text x="2" y="130" fill="#00e5df" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" font-weight="700" letter-spacing="0.4">告别「留在此页」弹窗 · 解放双手的原生级海投神器</text>
+
+    <!-- 副标题 -->
+    <text x="0" y="169" fill="#a8bcc4" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="16.5" font-weight="500">点完「立即沟通」零闪烁自动留在此页 · 投完丝滑滑向下一岗 · 多轮刷新精准归位原标签</text>
+
+    <!-- 核心特性胶囊 -->
+    <g transform="translate(0, 198)" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="600">
+      <rect x="0" y="0" width="142" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="71" y="21.5" text-anchor="middle" fill="#e6f4f6">100% 原生通道</text>
+
+      <rect x="154" y="0" width="136" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="222" y="21.5" text-anchor="middle" fill="#e6f4f6">零帧隐形留页</text>
+
+      <rect x="302" y="0" width="152" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="378" y="21.5" text-anchor="middle" fill="#e6f4f6">自动滑向下一岗</text>
+
+      <rect x="466" y="0" width="160" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="546" y="21.5" text-anchor="middle" fill="#e6f4f6">拟人多轮刷新巡航</text>
+    </g>
+  </g>
+
+  <!-- 右侧交互流程预览卡片 -->
+  <g transform="translate(808, 48)">
+    <rect x="0" y="0" width="332" height="264" rx="18" fill="#101a1e" fill-opacity="0.92" stroke="#00bebd" stroke-opacity="0.35" stroke-width="1.2"/>
+
+    <!-- 窗口顶栏 -->
+    <circle cx="22" cy="22" r="5" fill="#fb7185" fill-opacity="0.8"/>
+    <circle cx="38" cy="22" r="5" fill="#fbbf24" fill-opacity="0.8"/>
+    <circle cx="54" cy="22" r="5" fill="#34d399" fill-opacity="0.8"/>
+    <text x="208" y="26" fill="#6b828c" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="600">BOSS直聘 · 职位页</text>
+    <line x1="14" y1="40" x2="318" y2="40" stroke="#ffffff" stroke-opacity="0.08"/>
+
+    <!-- 步骤 1 -->
+    <g transform="translate(18, 54)">
+      <rect x="0" y="0" width="296" height="44" rx="10" fill="#00bebd" fill-opacity="0.12" stroke="#00bebd" stroke-opacity="0.4"/>
+      <circle cx="20" cy="22" r="9" fill="url(#accent)"/>
+      <path d="M16 22l2.8 2.8 5.2-5.4" fill="none" stroke="#042122" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="38" y="19" fill="#eef6f8" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="700">已投 · 原生「留在此页」瞬时静默完成</text>
+      <text x="38" y="35" fill="#7dc6c6" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.5">不黑屏 · 不弹窗 · 验证码/上限 100% 原样保留</text>
+    </g>
+
+    <!-- 步骤 2 -->
+    <g transform="translate(18, 110)">
+      <rect x="0" y="0" width="296" height="44" rx="10" fill="#ffffff" fill-opacity="0.045" stroke="#ffffff" stroke-opacity="0.1"/>
+      <circle cx="20" cy="22" r="9" fill="#00bebd" fill-opacity="0.24"/>
+      <path d="M20 17v10M16 23l4 4 4-4" fill="none" stroke="#00e5df" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="38" y="19" fill="#e6f1f4" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="700">自动丝滑切至下一岗 · 右侧详情回顶</text>
+      <text x="38" y="35" fill="#8ea3ad" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.5">跳过已投/僵尸HR/外包 · 鼠标悬原位连刷</text>
+    </g>
+
+    <!-- 步骤 3 -->
+    <g transform="translate(18, 166)">
+      <rect x="0" y="0" width="296" height="44" rx="10" fill="#ffffff" fill-opacity="0.045" stroke="#ffffff" stroke-opacity="0.1"/>
+      <circle cx="20" cy="22" r="9" fill="#00bebd" fill-opacity="0.24"/>
+      <path d="M16 21a4.5 4.5 0 0 1 7.6-2.8M24 23a4.5 4.5 0 0 1-7.6 2.8" fill="none" stroke="#00e5df" stroke-width="2" stroke-linecap="round"/>
+      <text x="38" y="19" fill="#e6f1f4" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="700">满 25 岗自动刷新 · 精准切回原标签</text>
+      <text x="38" y="35" fill="#8ea3ad" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.5">单标签隔离接力 · 轮间冷却 · 按 Esc 随时急停</text>
+    </g>
+
+    <!-- 底部悬浮胶囊预览 -->
+    <g transform="translate(52, 224)">
+      <rect x="0" y="0" width="228" height="28" rx="14" fill="#0a1215" stroke="#00bebd" stroke-opacity="0.5"/>
+      <circle cx="16" cy="14" r="4" fill="#00e5df"/>
+      <text x="27" y="18" fill="#eef6f8" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700">巡航 2/3轮</text>
+      <rect x="92" y="5" width="42" height="18" rx="9" fill="#00bebd" fill-opacity="0.18"/>
+      <text x="113" y="17.5" text-anchor="middle" fill="#00e5df" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">18/25</text>
+      <text x="142" y="17.5" fill="#8ea3ad" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.5">休整 4秒</text>
+      <circle cx="212" cy="14" r="8" fill="#f43f5e"/>
+      <rect x="208.5" y="10.5" width="7" height="7" rx="1.2" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>
