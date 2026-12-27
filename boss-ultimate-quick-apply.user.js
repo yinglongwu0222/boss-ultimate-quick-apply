@@ -1,8 +1,12 @@
 // ==UserScript==
-// @name         BOSS直聘极速原生海投引擎（零闪烁留页 · 自动下一岗 · 多轮刷新接力巡航 v2.1）
+// @name         BOSS Zhipin Ultimate Quick Apply — Zero-Flicker Stay · Auto Next · Multi-Round Cruise
+// @name:zh-CN   BOSS直聘极速原生海投引擎（零闪烁留页 · 自动下一岗 · 多轮刷新接力巡航）
+// @name:zh      BOSS直聘极速原生海投引擎（零闪烁留页 · 自动下一岗 · 多轮刷新接力巡航）
 // @namespace    https://boss-quickapply.ultimate.dev/
-// @version      2.1.9
-// @description  BOSS直聘原生海投效率油猴脚本：100% 走官方原生「立即沟通」通道与风控签名，零伪造请求；首帧前同步隐形拦截「已向BOSS发送消息」弹窗并触发原生「留在此页」，肉眼零闪烁、绝不破坏页面状态；投递确认后自动丝滑切至左侧下一岗位、居中跟滚、触底懒加载、右侧职位详情回顶；内置「安全拟人多轮批量巡航」引擎（默认每轮 25 岗、支持 1~4 轮自动刷新接力、刷新后自动精准切回原期望/行业标签绝不误投推荐页、轮间护号冷却、严格详情同步闸门、僵尸HR/关键词/同公司去重漏斗、验证码/上限/频控瞬时硬熔断、切页自动暂停、按 Esc 随时急停、透明流水日志）；支持 Shift+点击临时直达聊天、零冲突键盘流、投递账本与表格/备份导出；纯原生安全构建，自适应深浅双主题
+// @version      2.2.0
+// @description  Native quick-apply & multi-round cruise engine for BOSS Zhipin (zhipin.com): 100% official "Apply" channel with zero forged requests; pre-paint zero-flicker auto "Stay on Page"; smooth auto-advance to next job with centered scroll, lazy-loading & JD scroll reset; humanized multi-round Batch Cruise (1–4 rounds, auto-reload relay with automatic Expect/Industry tab & city filter restore, between-round cooldown, HR activity & JD keyword funnel, instant captcha/limit circuit breaker, auto-pause on tab switch, Esc emergency stop & live decision log); Shift+Click direct chat, conflict-free hotkeys, local application ledger with CSV/JSON export, adaptive light/dark theme, and EN/ZH bilingual UI following system language.
+// @description:zh-CN  BOSS直聘原生海投效率油猴脚本：100% 走官方原生「立即沟通」通道与风控签名，零伪造请求；首帧前同步隐形拦截「已向BOSS发送消息」弹窗并触发原生「留在此页」，肉眼零闪烁；投递确认后自动丝滑切至左侧下一岗位、居中跟滚、触底懒加载、右侧职位详情回顶；内置「安全拟人多轮批量巡航」引擎（每轮 15~50 岗、支持 1~4 轮自动刷新接力、刷新后精准归位原期望/行业标签与地点筛选、轮间护号冷却、僵尸HR/关键词/同公司去重漏斗、验证码/上限瞬时硬熔断、切页自动暂停、Esc 急停、透明流水日志）；支持 Shift+点击直达聊天、零冲突键盘流、投递账本与表格/备份导出、自适应深浅双主题及中英双语（默认跟随系统语言）。
+// @description:zh     BOSS直聘原生海投效率油猴脚本：100% 走官方原生「立即沟通」通道与风控签名，零伪造请求；首帧前同步隐形拦截「已向BOSS发送消息」弹窗并触发原生「留在此页」，肉眼零闪烁；投递确认后自动丝滑切至左侧下一岗位、居中跟滚、触底懒加载、右侧职位详情回顶；内置「安全拟人多轮批量巡航」引擎（每轮 15~50 岗、支持 1~4 轮自动刷新接力、刷新后精准归位原期望/行业标签与地点筛选、轮间护号冷却、僵尸HR/关键词/同公司去重漏斗、验证码/上限瞬时硬熔断、切页自动暂停、Esc 急停、透明流水日志）；支持 Shift+点击直达聊天、零冲突键盘流、投递账本与表格/备份导出、自适应深浅双主题及中英双语（默认跟随系统语言）。
 // @author       yinglongwu0222
 // @license      免费开源·禁止商用（详见仓库 LICENSE 文件）
 // @homepageURL  https://github.com/yinglongwu0222/boss-ultimate-quick-apply
@@ -40,7 +44,7 @@
      * 0. 全局常量、默认配置、安全校验与零 innerHTML DOM/SVG 构建引擎
      * ========================================================================= */
 
-    const VERSION = '2.1.9';
+    const VERSION = '2.2.0';
     const STORAGE_MISSING = '__BQA_MISSING_SENTINEL__';
     const RELAY_SESSION_KEY = '__boss_ult_v2_relay__';
     const RELAY_TTL_MS = 180 * 1000;
@@ -54,11 +58,13 @@
         LEARNED_SEL: 'bqa_v1_learned_dialog_sel',
     });
 
+    const VALID_UI_LANGS = new Set(['auto', 'en', 'zh']);
     const VALID_ADVANCE_PACING = new Set(['instant', 'smooth', 'relaxed']);
     const VALID_TOAST_POS = new Set(['top-right', 'bottom-right', 'bottom-center']);
     const VALID_BATCH_SPEED = new Set(['safe', 'balanced', 'fast']);
 
     const DEFAULT_CONFIG = Object.freeze({
+        uiLang: 'auto',                // 界面语言：'auto'(跟随系统) | 'en' | 'zh'
         enabled: true,                 // 总开关：零闪烁原生自动「留在此页」
         autoAdvance: true,             // 投递成功后自动滑到左侧下一岗位
         advancePacing: 'smooth',       // 切下一岗确认节奏：'instant'(90ms) | 'smooth'(220ms) | 'relaxed'(420ms)
@@ -88,6 +94,813 @@
         batchIncludeKw: '',            // 必含关键词（留空=不过滤；逗号/空格分隔，命中任意即可）
         batchExcludeKw: '外包, 驻场',  // 屏蔽关键词（标题/公司/标签/JD正文命中即平滑跳过）
     });
+
+    /* =========================================================================
+     * 0.5 中英双语国际化引擎（EN / ZH · 默认跟随系统/浏览器语言 · 实时热切换）
+     * ========================================================================= */
+
+    const I18N = Object.freeze({
+        en: {
+            timeJustNow: 'Just now',
+            timeMinsAgo: '{n}m ago',
+            timeHoursAgo: '{n}h ago',
+            jobUnnamed: 'Untitled Job',
+            jobCurrentFallback: 'Current Job',
+            jobUnknown: 'Unknown Job',
+            labelEmpty: 'empty',
+            labelCurrentTab: 'Current Tab',
+            labelCurrentList: 'Current List',
+            labelDefaultList: 'Default List',
+            labelRecDefault: 'Recommended / Default',
+            labelCitySuffix: ' · City "{city}"',
+            labelTabPrefix: 'Tab: {tab}',
+            labelCityPrefix: 'City: {city}',
+            labelPrevAppliedTotal: 'Prev. total applied: {count}',
+            labelLockTab: 'Tab "{tab}"',
+            labelLockCity: 'City "{city}"',
+            labelLockHint: 'Locked {locked} · ',
+            labelUnidentifiedJob: 'Unrecognized job',
+            labelUnidentifiedCompany: 'Unrecognized company',
+
+            descSrcDom: 'DOM Text',
+            descSrcSemantic: 'Semantic Block',
+            descSrcFallback: 'Fallback Parser',
+            descSrcApi: 'Passive API',
+            descSrcNone: 'Not captured',
+
+            cardBadgeText: 'Applied',
+            cardBadgeTitle: 'Greeting sent via BOSS Ultimate Quick Apply',
+
+            errPlatformStatusCode: 'Platform returned status {code}',
+            errPlatformLimitOrVerify: 'Platform verification or chat limit detected',
+            errApplyConfirmTimeout: 'Apply confirmation timed out',
+            errApplyTimeoutWait: 'Timed out waiting for platform apply confirmation',
+            errNativeClickFailed: 'Failed to trigger native click',
+            errUnknownRuntime: 'Unknown runtime error',
+            toastBreakerBatchTitle: 'Batch Cruise Halted · Check Platform Notice',
+            toastBreakerManualTitle: 'Auto-Paused · Check Platform Notice',
+            toastBreakerDefaultSub: 'Verification or chat limit detected; native dialog preserved',
+
+            logQuotaDismissed: 'Auto-confirmed quota reminder ({remaining} left)',
+            logQuotaDismissedSub: 'Chatted with {used} BOSSes today',
+            toastQuotaTitle: 'Quota Notice: {used} chatted today · {remaining} left',
+            toastQuotaSub: 'Auto-clicked OK to keep cruising seamlessly',
+
+            toastAppliedTitle: 'Applied · {title}',
+            toastDailyWarnSub: '{count} applied today — approaching daily limit',
+            toastBatchProgressRound: 'R{cur}/{total} · {done}/{max}',
+            toastBatchProgressSingle: 'Batch Cruise {done}/{max}',
+            toastStayedAndAdvancing: 'Stayed on page · Advancing to next',
+            toastStayedSilently: 'Silently stayed on page',
+            toastBtnRewind: 'Back',
+            toastBtnChat: 'Chat',
+
+            toastFirstJob: 'Already at the first job in the list',
+            toastNextPage: 'End of page · Moving to next page',
+            toastListEndTitle: 'Reached end of current job list',
+            toastListEndSubSkipped: 'No more unapplied jobs ahead — adjust filters to continue',
+            toastListEndSubEnd: 'End of list reached',
+            toastShiftBypassTitle: 'Shift Bypass · Native Dialog Allowed',
+            toastShiftBypassSub: 'Will not auto-advance this time — chat directly',
+            toastNoChatBtnFound: 'Chat button not found for current job',
+            toastAlreadyChattedNext: 'Already contacted · Sliding to next job',
+            toastAlreadyChatted: 'Already contacted this job',
+            toastAutoAdvanceOn: 'Auto-advance after apply: ON',
+            toastAutoAdvanceOff: 'Auto-advance OFF (stay on page only)',
+
+            errCityBtnNotFound: 'City filter button not detected on page',
+            errCityPanelOpenFailed: 'Failed to open native city picker',
+            errCityNotFoundInPanel: 'City "{city}" not found in picker',
+            errCityConfirmFailed: 'Could not confirm city switch back to "{city}"',
+            errCityRestoreFallback: 'Failed to restore city "{city}"',
+            errModalAfterReload: 'Popup detected after reload: {reason}',
+            errModalSwitchingTab: 'Popup detected while switching tab: {reason}',
+            errModalPrefix: 'Popup detected: {reason}',
+            errModalBeforeApply: 'Popup detected before apply: {reason}',
+            errModalDetected: 'Official popup or verification detected',
+            errNoJobListAfterReload: 'Job list not detected after reload',
+            errTabNotFound: 'Tab "{tab}" not found — stopped safely to avoid wrong feed',
+            errTabSwitchVerifyFailed: 'Could not confirm switch back to "{tab}" — stopped safely',
+            errFilterParamsLost: 'URL filter params lost after tab switch — stopped for safety',
+            errEmptyRound: 'No new eligible jobs on page — stopped to prevent empty loops',
+            errConsecutiveErrors: '3 consecutive unconfirmed applies — auto-stopped for safety',
+
+            phaseHumanRest: 'Humanized rest',
+            phaseSyncingCard: 'Syncing detail',
+            phaseVisualCheck: 'Glancing JD',
+            phasePausedHidden: 'Auto-paused (tab hidden)',
+            phasePausedManual: 'Paused',
+            phaseResuming: 'Resuming',
+            phaseRestoreCity: 'Restoring city "{city}"',
+            phaseRestoreTab: 'Restoring tab "{tab}"',
+            phaseReloadRelay: 'Reloading for R{next}',
+            phaseRelayWaitMount: 'R{cur}/{total} · Waiting for page',
+            phaseRoundCooldown: 'R{cur} cooldown',
+            phaseLoadingMore: 'Loading more jobs',
+            phaseRoundStarting: 'Starting R{cur}/{total}',
+            phaseBatchStarting: 'Starting cruise',
+            phaseWaitNewList: 'Loading new list',
+            phaseWaitNextPage: 'Loading next page',
+            phaseSwitchingNext: 'Next job',
+            phaseFiltering: 'Filtering',
+            phaseSkipping: 'Skipping',
+            phaseSendingGreet: 'Sending greeting',
+            phaseRetryingAfterQuota: 'Retrying after notice',
+            phaseQuotaDismissed: 'Notice confirmed',
+            phaseErrorCooldown: 'Error cooldown',
+            phaseRunning: 'Running',
+
+            skipNoChatBtn: 'Chat button not found',
+            skipBtnDisabled: 'Button disabled',
+            skipAlreadyChatted: 'Already contacted',
+            skipBtnAbnormal: 'Unexpected button state ({text})',
+            skipLedgerApplied: 'Already in local ledger',
+            skipSameCompanyToday: 'Same company applied today ({company})',
+            skipBlacklistedHeader: 'Title/tag matched blacklist "{kw}"',
+            skipJdUnloadedSafe: 'JD not loaded yet — safely skipped',
+            skipBlacklistedJd: 'JD body matched blacklist "{kw}"',
+            skipWhitelistTitleMiss: 'Job title missed whitelist',
+            skipJdUnloadedWhitelist: 'JD not loaded — cannot verify whitelist',
+            skipWhitelistFullMiss: 'Title & JD missed whitelist',
+            skipZombieHr: 'Inactive HR ({activeDesc})',
+            skipLowActivityHr: 'Low HR activity ({activeDesc})',
+            skipBtnStateChanged: 'Button state changed',
+            skipSelectionChanged: 'Selected job changed — prevented wrong apply',
+
+            logPausedHidden: 'Tab switched away — auto-paused cruise',
+            logPausedManual: 'Cruise manually paused',
+            logResumedVisible: 'Returned to tab — auto-resumed cruise',
+            logResumedManual: 'Cruise resumed',
+            batchSummaryMultiRound: 'Round {cur}/{total} · Total applied {totalApplied} (this round {roundApplied} · skipped {totalSkipped})',
+            batchSummarySingleRound: 'Applied {applied} · Skipped {skipped}',
+            stopTitleManual: 'Batch Cruise Stopped',
+            stopTitleEsc: 'Emergency Stop (Esc) · Cruise Ended',
+            stopTitleCompletedMulti: 'All {total} Cruise Rounds Completed',
+            stopTitleCompletedSingle: 'Batch Cruise Round Completed',
+            stopTitleBreaker: 'Safety Breaker · Cruise Auto-Halted',
+            stopTitleListEnd: 'Finished Scanning Current List',
+            stopTitleEmptyRound: 'No New Jobs This Round — Auto-Stopped',
+            stopTitleTabRestoreFailed: 'Target Tab Not Found — Stopped Safely',
+            stopTitleCityRestoreFailed: 'City Filter Restore Failed — Stopped Safely',
+            stopTitleFilterLost: 'Filters Changed — Stopped Safely',
+            stopTitleConsecutiveErrors: 'Auto-Stopped After Repeated Errors',
+            stopTitleRouteChanged: 'Left Job List — Cruise Stopped',
+            stopTitleDefault: 'Batch Cruise Ended',
+            stopToastSubWithMsg: '{msg} ({summary})',
+            logRoundComplete: 'Round {cur}/{total} complete ({applied} applied)',
+            logRoundCompleteSub: 'Reloading in 4s → "{tab}"{citySuffix} for R{next}',
+            toastNextRoundTitle: 'Round {cur}/{total} Complete · Reloading Next',
+            toastNextRoundSub: 'Reloading in 4s → "{tab}"{citySuffix} (Esc to cancel)',
+            logRelayResumed: 'Reload relay synced · Preparing R{cur}/{total}',
+            logNoMultiTabBar: 'Single-feed layout detected — continuing in default feed',
+            logTabAlreadyAligned: 'Confirmed on tab "{tab}"',
+            logTabRestored: 'Restored tab "{tab}"',
+            logTabAlignedSub: 'Tab & job list aligned',
+            logCityRestored: 'Restored city filter "{city}"',
+            logCityRestoredSub: 'Job list refreshed',
+            toastRoundReadyTitle: 'Round {cur}/{total} Ready · "{tab}"{citySuffix}',
+            toastRoundReadySub: 'Cooling down {sec}s before resuming (Esc to cancel)',
+            toastBatchSplitOnlyTitle: 'Open a BOSS Zhipin Job List Page to Cruise',
+            toastBatchSplitOnlySub: 'Batch Cruise supports BOSS Zhipin split-view job lists',
+            toastNoJobList: 'Job list not detected — wait for page to load',
+            toastCloseModalFirst: 'Close the active popup/verification before starting',
+            logBatchStarted: '{roundTag}Cruise started (cap: {max} jobs)',
+            logBatchStartedSub: '{tabHint}Press Esc anytime for emergency stop',
+            logPageFinishedNext: 'Page complete — advancing to next page',
+            logDetailTimeoutSkip: 'Detail sync timed out — safely skipped',
+            logSkippedJob: 'Skipped · {title}',
+            logBatchApplied: 'Applied ({done}/{max}) · {title}',
+            logUnconfirmedDelivery: 'Unconfirmed · {title}',
+            logConsecutiveErrorsSub: 'Consecutive errors {count}/3',
+            logSyncedTabSwitch: 'Synced target tab → "{tab}"',
+            logSyncedCitySwitch: 'Synced city lock → "{city}"',
+            logClearedCityLock: 'Cleared city lock',
+            logRescanFromTop: 'Rescanning from top of new list',
+            batchRoundPrefix: 'R{cur}/{total} · ',
+            batchLogEmpty: 'Cruise not started · Every apply & skip reason will appear here',
+
+            dockTitleIdle: 'Apply',
+            dockTitleCruise: 'Cruise',
+            dockTitleCruiseRound: 'Cruise {cur}/{total}',
+            dockTitlePaused: 'Paused',
+            dockTitlePausedRound: 'Paused {cur}/{total}',
+            dockPhaseSec: '{phase} {sec}s',
+            dockAdvanceTitleOn: 'Auto-advance to next job: ON (click to toggle)',
+            dockAdvanceTitleOff: 'Auto-advance to next job: OFF (click to toggle)',
+            dockAdvanceToggleTitle: 'Toggle auto-advance to next job',
+            dockBatchStartTitle: 'Open Batch Cruise settings & start',
+            dockBatchPauseToggleTitle: 'Pause / Resume Batch Cruise',
+            dockPauseBatchTitle: 'Pause Batch Cruise',
+            dockResumeBatchTitle: 'Resume Batch Cruise',
+            dockBatchStopTitle: 'Emergency Stop Batch Cruise (Esc)',
+            dockPanelTitle: 'Open BOSS Quick Apply Panel (Alt+B)',
+
+            batchStatusReady: 'Ready',
+            batchStatusRunningSec: '{prefix}{phase} ({sec}s)',
+            batchStatusRunning: '{prefix}{phase}',
+            batchStatusPausedHidden: 'Paused (tab hidden protection)',
+            batchStatusPausedManual: 'Manually paused',
+            batchStatusIdleMulti: 'Plan: {rounds} rounds × {max} jobs (restore "{tab}"{cityTag})',
+            batchStatusIdleSingle: 'Locked "{tab}"{cityTag} · 100% Native',
+            batchKwBlockedTag: ' (KW {count})',
+            batchProgressInit: 'Applied 0/{max}',
+            batchProgressMulti: 'R: {done}/{max} · All: {totalDone}{kwTag}',
+            batchProgressSingle: 'Applied {done}/{max} · Skipped {skipped}{kwTag}',
+
+            panelTitle: 'BOSS Ultimate Quick Apply v{version}',
+            panelSub: '100% Native · Zero-Flicker Stay · Auto Next',
+            btnCloseEsc: 'Close (Esc)',
+            statToday: 'Applied Today',
+            statTotal: 'Total Applied',
+            statAdvance: 'Auto Advances',
+            tabSettings: 'Settings',
+            tabBatch: 'Cruise',
+            tabLedger: 'Ledger',
+            tabHelp: 'Help',
+
+            optEnabledTitle: 'Zero-Flicker Auto "Stay on Page"',
+            optEnabledDesc: '100% native channel; hides greeting popup pre-paint without blocking captchas/limits',
+            optAutoAdvanceTitle: 'Auto-Advance to Next Job',
+            optAutoAdvanceDesc: 'Smoothly selects and centers the next card after delivery is confirmed',
+            optPacingTitle: 'Auto-Advance Pacing',
+            optPacingDesc: 'Brief confirmation pause so you can verify each apply clearly',
+            optPacingInstant: 'Instant',
+            optPacingSmooth: 'Smooth',
+            optPacingRelaxed: 'Relaxed',
+            optSkipAppliedTitle: 'Skip Already-Applied Jobs',
+            optSkipAppliedDesc: 'Automatically bypass jobs already recorded in your ledger or page',
+            optResetScrollTitle: 'Auto-Scroll JD to Top',
+            optResetScrollDesc: 'Start every next job cleanly from its title, salary, and top lines',
+            optAutoLoadMoreTitle: 'Auto-Load More at List End',
+            optAutoLoadMoreDesc: 'Trigger native lazy-loading when nearing the bottom of the job list',
+            optMarkCardTitle: 'Show "Applied" Badge on Cards',
+            optMarkCardDesc: 'Spot contacted jobs at a glance in the left-side card list',
+            optShowToastTitle: 'Corner Toast Notices (Chat / Back)',
+            optShowToastDesc: 'Unobtrusive glass toast (pauses on hover); turn off for pure silence',
+            optToastPosTitle: 'Toast Position',
+            optToastPosBR: 'Bottom-R',
+            optToastPosTR: 'Top-R',
+            optToastPosBC: 'Center',
+            optShiftBypassTitle: 'Shift + Click Direct Chat',
+            optShiftBypassDesc: 'Hold Shift when clicking Apply to keep the native dialog and chat immediately',
+            optHotkeysTitle: 'Conflict-Free Keyboard Flow',
+            optHotkeysDesc: 'J/→ Next · K/← Prev · Enter/D Apply · S Save (never hijacks JD scrolling)',
+            optDockTitle: 'Show Floating Capsule Dock',
+            optDockDesc: 'When hidden, open anytime via Alt+B or Tampermonkey menu',
+            optUiLangTitle: 'Interface Language',
+            optUiLangDesc: 'Auto follows your browser / OS language',
+            optLangAuto: 'Auto',
+
+            btnStartBatch: 'Start Batch Cruise from Current Job',
+            btnPause: 'Pause',
+            btnResumeCruise: 'Resume',
+            btnStopEsc: 'Stop (Esc)',
+            optBatchMaxTitle: 'Jobs per Round',
+            optBatchMaxDesc: 'Stops or reloads for the next round once reached',
+            optBatchMaxUnit: '{n}',
+            optBatchRoundsTitle: 'Auto-Reload Rounds',
+            optBatchRoundsDesc: 'When >1, reloads after each round for fresh recommendations',
+            optBatchRoundUnit: '{n}×',
+            optBatchCooldownTitle: 'Between-Round Cooldown',
+            optBatchCooldownDesc: 'Safety buffer after reload & tab restore (press Esc to cancel)',
+            optBatchCooldownUnit: '{n}s',
+            optBatchRestoreTabTitle: 'Auto-Restore Tab & City After Reload',
+            optBatchRestoreTabDesc: 'Prevents reset to "Recommended" or "Nationwide" — restores tab & city before resuming',
+            optBatchSpeedTitle: 'Humanized Pacing',
+            optBatchSpeedDesc: 'Double-jitter delay (Safe 3.5–6.8s · Balanced 2.2–4.2s · Fast 1.3–2.4s) + natural breaks',
+            optSpeedSafe: 'Safe',
+            optSpeedBalanced: 'Balanced',
+            optSpeedFast: 'Fast',
+            optSkipZombieTitle: 'Skip Inactive HRs',
+            optSkipZombieDesc: 'Bypass HRs inactive for 6+ months / last year',
+            optStrictHrTitle: 'Active HRs This Week Only',
+            optStrictHrDesc: 'Stricter filter: Online / Just now / Today / Yesterday / 3d / This week only',
+            optDedupeCompTitle: 'Deduplicate Company Daily',
+            optDedupeCompDesc: 'Apply to at most 1 job per company per day/run',
+            optPauseHiddenTitle: 'Auto-Pause on Tab Switch',
+            optPauseHiddenDesc: 'Pauses when switching tabs/minimizing and resumes on return',
+            optSimReadTitle: 'Simulate Reading JD',
+            optSimReadDesc: 'Gently scrolls JD before applying (human-like + gives time to press Esc)',
+            optMatchJdTitle: 'Blacklist Deep-Scan Full JD',
+            optMatchJdDesc: 'Scans title, company, tags, and full JD body to catch hidden blocked keywords',
+            optIncludeJdTitle: 'Whitelist Also Scans JD (Loose)',
+            optIncludeJdDesc: 'Off by default = strict job-title matching; turn on to also match JD body',
+            lblWhitelist: 'Required Keywords (Whitelist · Job Title Only by Default)',
+            phWhitelist: 'Optional, e.g. 前端, 后端, 产品, AI (comma/space separated; matches any)',
+            lblBlacklist: 'Blocked Keywords (Blacklist · Title / Company / Tags / JD)',
+            phBlacklist: 'e.g. 外包, 驻场, 电销, 高提成, 客服 (skips on match)',
+            btnKwSelfCheck: '🔍 Test Current Job (Inspect JD Capture & Filter Verdict)',
+            kwCheckPass: '✅ Verdict: Current job [WILL APPLY]',
+            kwCheckBlock: '⛔ Verdict: Current job [WILL SKIP] → {reason}',
+            kwCheckJobLine: 'Current Job: {title} | {company}',
+            kwCheckRuleLine: 'Active Rules: Whitelist {inc} ({incScope}) · Blacklist {exc} ({excScope})',
+            kwCheckJdLine: 'Captured JD: {len} chars (Source: {src})',
+            kwCheckSnippetLine: 'JD Preview: {snippet}',
+            kwCheckNoJdHint: '(No JD captured — select a job card on the left first)',
+            kwCheckListLine: 'Left List Quick Scan ({total} cards): {excHits} blacklist title/tag hits{incSuffix}',
+            kwCheckListIncSuffix: ' · {miss} whitelist title misses',
+
+            histSearchPlaceholder: 'Search applied title / company / city...',
+            histFilterToday: 'Today',
+            histFilterAll: 'All',
+            histEmptySearch: 'No matching applications found',
+            histEmptyToday: 'No applications today yet — click "Apply" on BOSS to begin',
+            histEmptyAll: 'No application history yet',
+            histBtnChat: 'Chat',
+            histBtnJobTitle: 'Open job details',
+            btnExportCsv: 'Export CSV (Excel)',
+            btnClearLedger: 'Clear Local Ledger',
+            confirmClearLedger: 'Clear all {count} local ledger records? (BOSS chat history is untouched)',
+            toastLedgerCleared: 'Local application ledger cleared',
+            csvHeaderTime: 'Applied At',
+            csvHeaderTitle: 'Job Title',
+            csvHeaderCompany: 'Company',
+            csvHeaderSalary: 'Salary',
+            csvHeaderCity: 'City',
+            csvHeaderHr: 'HR',
+            csvHeaderJobUrl: 'Job URL',
+            csvHeaderChatUrl: 'Chat URL',
+            csvFilename: 'BOSS-Zhipin-Applications-{date}.csv',
+            toastCsvExported: 'Exported {count} application records to CSV',
+            jsonFilename: 'BOSS-Zhipin-Backup-{date}.json',
+            toastJsonExported: 'Exported full JSON backup',
+
+            kbdApplyDesc: 'Native "Apply" & auto-advance to next job',
+            kbdNextDesc: 'Skip current job & move to next',
+            kbdPrevDesc: 'Move back to previous job',
+            kbdFavDesc: 'Native favorite / unfavorite current job',
+            kbdShiftKey: 'Shift + Click',
+            kbdShiftDesc: 'Allow native popup & jump straight to chat',
+            kbdEscDesc: 'Emergency stop Batch Cruise / close panel',
+            kbdPanelDesc: 'Toggle this control panel',
+            btnExportJson: 'Export Full Backup',
+            btnResetConfig: 'Reset Defaults',
+            toastConfigReset: 'Restored recommended default settings',
+
+            diagRouteSplit: 'Split-view job list (all features ready)',
+            diagRouteDetail: 'Standalone job detail page (auto-stay ready)',
+            diagRouteOther: 'List / other page',
+            diagLineRoute: 'Route Mode: {mode}',
+            diagNone: 'None',
+            diagLineTabs: 'Detected Expect/Industry Tabs ({count}): {list}',
+            diagCityFiltered: '{city} (auto-kept across reload rounds)',
+            diagCityDefault: 'No city locked (default)',
+            diagCityNotFound: 'City bar not detected',
+            diagLineCity: 'Detected City Filter: {status}',
+            diagBtnDetected: 'Detected',
+            diagBtnSelectJob: 'Select a job',
+            diagJdCount: '{len} chars ({src})',
+            diagJdMissing: 'Not captured (select a job first)',
+            diagLineCards: 'Left Cards: {cards} · Chat Btn: {btn} · JD Body: {jd}',
+            diagScopeTitleJd: 'Title+JD',
+            diagScopeTitleOnly: 'Title only',
+            diagScopeWithJd: 'incl. JD',
+            diagLineKw: 'Keywords: Whitelist {inc} ({incScope}) · Blacklist {exc} ({excScope})',
+            diagLineNet: 'Passive Network Probe: {lists} list captures · {adds} apply confirmations',
+            diagLearnedDefault: 'Default (official greet dialog + text check)',
+            diagLineLearned: 'Learned Dialog Selector: {sel}',
+            diagLineSafety: 'Safety Breaker Triggers: {count} (100% auto-passthrough for captcha/limits)',
+
+            menuOpenPanel: '⚙️ Open BOSS Quick Apply Panel (Alt+B)',
+            menuStopBatch: '⏹️ Emergency Stop Batch Cruise (Esc)',
+            menuOpenBatch: '🚀 Open Humanized Batch Cruise',
+            menuAutoStayOn: '🟢 Zero-Flicker Auto-Stay: ON (Click to Pause)',
+            menuAutoStayOff: '⚪ Zero-Flicker Auto-Stay: PAUSED (Click to Enable)',
+            toastMenuStayOn: 'Zero-flicker auto-stay enabled',
+            toastMenuStayOff: 'Auto-stay paused',
+            menuAutoAdvanceOn: '⚡ Auto-Advance Next Job: ON',
+            menuAutoAdvanceOff: '⏸️ Auto-Advance Next Job: OFF',
+            toastMenuAdvanceOn: 'Enabled: Auto-advance to next job',
+            toastMenuAdvanceOff: 'Disabled: Stay on page only',
+            menuOpenLedger: '📋 View Application Ledger / Export CSV',
+            menuHideDock: '👁️ Hide Floating Capsule Dock',
+            menuShowDock: '👁️ Show Floating Capsule Dock',
+        },
+        zh: {
+            timeJustNow: '刚刚',
+            timeMinsAgo: '{n} 分钟前',
+            timeHoursAgo: '{n} 小时前',
+            jobUnnamed: '未命名岗位',
+            jobCurrentFallback: '当前岗位',
+            jobUnknown: '未知岗位',
+            labelEmpty: '空',
+            labelCurrentTab: '当前标签',
+            labelCurrentList: '当前列表',
+            labelDefaultList: '默认列表',
+            labelRecDefault: '推荐/默认',
+            labelCitySuffix: ' · 地点「{city}」',
+            labelTabPrefix: '标签：{tab}',
+            labelCityPrefix: '地点：{city}',
+            labelPrevAppliedTotal: '前序累计已投 {count} 岗',
+            labelLockTab: '标签「{tab}」',
+            labelLockCity: '地点「{city}」',
+            labelLockHint: '锁定{locked} · ',
+            labelUnidentifiedJob: '未识别',
+            labelUnidentifiedCompany: '未识别公司',
+
+            descSrcDom: 'DOM正文',
+            descSrcSemantic: '语义区块',
+            descSrcFallback: '结构兜底',
+            descSrcApi: '被动接口',
+            descSrcNone: '未抓到',
+
+            cardBadgeText: '已投',
+            cardBadgeTitle: '已通过 BOSS 极速原生海投引擎发送招呼语',
+
+            errPlatformStatusCode: '平台返回状态码 {code}',
+            errPlatformLimitOrVerify: '检测到平台验证或沟通限制',
+            errApplyConfirmTimeout: '投递确认超时',
+            errApplyTimeoutWait: '超时未收到平台投递确认',
+            errNativeClickFailed: '触发原生点击失败',
+            errUnknownRuntime: '未知运行时异常',
+            toastBreakerBatchTitle: '批量巡航已熔断急停 · 请处理官方提示',
+            toastBreakerManualTitle: '已自动暂停 · 请查看官方提示',
+            toastBreakerDefaultSub: '检测到平台验证或沟通限制，已原样保留弹窗',
+
+            logQuotaDismissed: '已自动确认官方提醒（剩余 {remaining} 次机会）',
+            logQuotaDismissedSub: '今日已与 {used} 位 BOSS 沟通',
+            toastQuotaTitle: '官方提醒：今日已沟通 {used} 位 · 还剩 {remaining} 次',
+            toastQuotaSub: '已自动点击「好」继续，无须手动干预',
+
+            toastAppliedTitle: '已投 · {title}',
+            toastDailyWarnSub: '今日已投 {count} 个，注意平台日上限',
+            toastBatchProgressRound: '第{cur}/{total}轮 · {done}/{max}',
+            toastBatchProgressSingle: '批量巡航 {done}/{max}',
+            toastStayedAndAdvancing: '已留此页 · 自动切下一岗',
+            toastStayedSilently: '已静默留在此页',
+            toastBtnRewind: '回看',
+            toastBtnChat: '去沟通',
+
+            toastFirstJob: '已经是当前列表第 1 个岗位',
+            toastNextPage: '本页已刷完 · 正在前往下一页',
+            toastListEndTitle: '当前列表已全部刷完',
+            toastListEndSubSkipped: '后面暂无未投递岗位，可调整筛选条件继续海投',
+            toastListEndSubEnd: '已到达列表末尾',
+            toastShiftBypassTitle: 'Shift 直达模式 · 已放行原生弹窗',
+            toastShiftBypassSub: '本次投递不会自动切走，可直接进入聊天',
+            toastNoChatBtnFound: '未找到当前岗位的沟通按钮',
+            toastAlreadyChattedNext: '该岗位已沟通过 · 自动滑向下一岗',
+            toastAlreadyChatted: '该岗位已沟通过',
+            toastAutoAdvanceOn: '已开启：投完自动滑向下一岗',
+            toastAutoAdvanceOff: '已切换：仅静默留在此页（不自动切岗）',
+
+            errCityBtnNotFound: '未检测到页面地点筛选按钮',
+            errCityPanelOpenFailed: '未能打开官方城市选择面板',
+            errCityNotFoundInPanel: '城市面板中未找到「{city}」',
+            errCityConfirmFailed: '未能确认地点切换回「{city}」',
+            errCityRestoreFallback: '未能还原地点「{city}」',
+            errModalAfterReload: '刷新后检测到弹窗：{reason}',
+            errModalSwitchingTab: '切换标签时检测到弹窗：{reason}',
+            errModalPrefix: '检测到弹窗：{reason}',
+            errModalBeforeApply: '投递前检测到弹窗：{reason}',
+            errModalDetected: '检测到官方弹窗/验证',
+            errNoJobListAfterReload: '刷新后未检测到职位列表',
+            errTabNotFound: '未找到「{tab}」标签，已安全停止防止误投',
+            errTabSwitchVerifyFailed: '未能确认切回「{tab}」，已安全停止',
+            errFilterParamsLost: '切回标签后网址筛选条件丢失，已自动停机保护',
+            errEmptyRound: '整页已无可投递的新岗位，避免无意义重复刷新',
+            errConsecutiveErrors: '连续 3 次未收到成功确认，为防风控已自动停止',
+
+            phaseHumanRest: '拟人休整',
+            phaseSyncingCard: '切岗同步中',
+            phaseVisualCheck: '目视核验中',
+            phasePausedHidden: '切页自动暂停',
+            phasePausedManual: '已暂停',
+            phaseResuming: '恢复巡航中',
+            phaseRestoreCity: '还原地点「{city}」',
+            phaseRestoreTab: '核验并归位「{tab}」',
+            phaseReloadRelay: '刷新接力第{next}轮',
+            phaseRelayWaitMount: '第{cur}/{total}轮·等待页面加载',
+            phaseRoundCooldown: '第{cur}轮冷却',
+            phaseLoadingMore: '触底拉取更多岗位',
+            phaseRoundStarting: '第{cur}/{total}轮启动',
+            phaseBatchStarting: '启动巡航中',
+            phaseWaitNewList: '等待新列表加载',
+            phaseWaitNextPage: '等待下一页加载',
+            phaseSwitchingNext: '切换下一岗',
+            phaseFiltering: '智能筛选中',
+            phaseSkipping: '跳过中',
+            phaseSendingGreet: '发送原生打招呼',
+            phaseRetryingAfterQuota: '确认提醒后重试',
+            phaseQuotaDismissed: '已确认官方提醒',
+            phaseErrorCooldown: '异常缓冲',
+            phaseRunning: '运行中',
+
+            skipNoChatBtn: '未检测到沟通按钮',
+            skipBtnDisabled: '按钮已禁用',
+            skipAlreadyChatted: '已沟通过',
+            skipBtnAbnormal: '按钮状态异常({text})',
+            skipLedgerApplied: '历史账本已投',
+            skipSameCompanyToday: '今日已投过同公司({company})',
+            skipBlacklistedHeader: '标题/标签命中黑名单「{kw}」',
+            skipJdUnloadedSafe: 'JD正文未加载完成，安全跳过防漏筛',
+            skipBlacklistedJd: 'JD正文命中黑名单「{kw}」',
+            skipWhitelistTitleMiss: '岗位标题未命中必含词',
+            skipJdUnloadedWhitelist: 'JD正文未加载完成，无法核验必含词',
+            skipWhitelistFullMiss: '标题与JD正文均未命中必含词',
+            skipZombieHr: '僵尸HR({activeDesc})',
+            skipLowActivityHr: '活跃度偏低({activeDesc})',
+            skipBtnStateChanged: '按钮状态已变更',
+            skipSelectionChanged: '选中岗位已变动，防止错投',
+
+            logPausedHidden: '检测到切换标签页，已自动暂停',
+            logPausedManual: '已手动暂停巡航',
+            logResumedVisible: '返回页面，自动恢复巡航',
+            logResumedManual: '已恢复批量巡航',
+            batchSummaryMultiRound: '共 {cur}/{total} 轮 · 累计投递 {totalApplied} 个（本轮 {roundApplied} 个 · 跳过 {totalSkipped} 个）',
+            batchSummarySingleRound: '成功投递 {applied} 个 · 跳过 {skipped} 个',
+            stopTitleManual: '批量巡航已停止',
+            stopTitleEsc: '已急停 (Esc) · 批量巡航结束',
+            stopTitleCompletedMulti: '全部 {total} 轮批量巡航圆满完成',
+            stopTitleCompletedSingle: '本轮批量巡航圆满完成',
+            stopTitleBreaker: '风控熔断 · 批量巡航已自动急停',
+            stopTitleListEnd: '列表已全部巡航完毕',
+            stopTitleEmptyRound: '本轮无可投新岗位，已自动停止防空转',
+            stopTitleTabRestoreFailed: '未找到原期望标签，已安全停止（防误投推荐页）',
+            stopTitleCityRestoreFailed: '未能还原原地点筛选，已安全停止（防地点错乱）',
+            stopTitleFilterLost: '检测到筛选条件变动，已安全停止防误投',
+            stopTitleConsecutiveErrors: '连续异常自动保护停止',
+            stopTitleRouteChanged: '已离开职位列表，巡航自动停止',
+            stopTitleDefault: '批量巡航已结束',
+            stopToastSubWithMsg: '{msg}（{summary}）',
+            logRoundComplete: '第 {cur}/{total} 轮完成（投递 {applied} 个）',
+            logRoundCompleteSub: '4秒后自动刷新并切回「{tab}」{citySuffix}开启第 {next} 轮',
+            toastNextRoundTitle: '第 {cur}/{total} 轮完成 · 准备刷新下一轮',
+            toastNextRoundSub: '4秒后自动刷新并归位「{tab}」{citySuffix}（按 Esc 可取消）',
+            logRelayResumed: '刷新接力成功 · 准备第 {cur}/{total} 轮',
+            logNoMultiTabBar: '当前页面无多标签栏，继续在默认「推荐」流巡航',
+            logTabAlreadyAligned: '已确认位于「{tab}」',
+            logTabRestored: '已精准切回「{tab}」',
+            logTabAlignedSub: '标签与列表已对齐',
+            logCityRestored: '已精准还原地点「{city}」',
+            logCityRestoredSub: '列表已同步刷新',
+            toastRoundReadyTitle: '第 {cur}/{total} 轮就绪 · 已归位「{tab}」{citySuffix}',
+            toastRoundReadySub: '护号冷却 {sec} 秒后自动继续投递（按 Esc 可随时取消）',
+            toastBatchSplitOnlyTitle: '请在 BOSS直聘 职位列表页开启批量巡航',
+            toastBatchSplitOnlySub: '当前仅支持 BOSS直聘 左右分屏职位列表页',
+            toastNoJobList: '未检测到左侧岗位列表，请等待页面加载完成',
+            toastCloseModalFirst: '请先关闭当前页面弹窗/验证后再启动巡航',
+            logBatchStarted: '{roundTag}启动巡航（本轮上限 {max} 岗）',
+            logBatchStartedSub: '{tabHint}按 Esc 随时即时急停',
+            logPageFinishedNext: '本页已巡航完，自动翻到下一页',
+            logDetailTimeoutSkip: '详情加载超时，安全跳过',
+            logSkippedJob: '跳过 · {title}',
+            logBatchApplied: '已投 ({done}/{max}) · {title}',
+            logUnconfirmedDelivery: '未确认送达 · {title}',
+            logConsecutiveErrorsSub: '连续异常 {count}/3',
+            logSyncedTabSwitch: '已同步切换目标标签 → 「{tab}」',
+            logSyncedCitySwitch: '已同步切换锁定地点 → 「{city}」',
+            logClearedCityLock: '已取消地点锁定',
+            logRescanFromTop: '将从新列表首条继续巡航',
+            batchRoundPrefix: '第{cur}/{total}轮 · ',
+            batchLogEmpty: '尚未启动巡航 · 每条投递与跳过原因都将透明显示在此',
+
+            dockTitleIdle: '海投',
+            dockTitleCruise: '巡航',
+            dockTitleCruiseRound: '巡航 {cur}/{total}轮',
+            dockTitlePaused: '暂停',
+            dockTitlePausedRound: '暂停 {cur}/{total}轮',
+            dockPhaseSec: '{phase} {sec}秒',
+            dockAdvanceTitleOn: '投完自动下一岗：已开启（点击切换）',
+            dockAdvanceTitleOff: '投完自动下一岗：已关闭（点击切换）',
+            dockAdvanceToggleTitle: '切换「投完自动滑到下一岗」',
+            dockBatchStartTitle: '打开「批量巡航」配置与一键启动',
+            dockBatchPauseToggleTitle: '暂停 / 继续批量巡航',
+            dockPauseBatchTitle: '暂停批量巡航',
+            dockResumeBatchTitle: '恢复批量巡航',
+            dockBatchStopTitle: '紧急停止批量巡航 (Esc)',
+            dockPanelTitle: '打开 BOSS 极速海投控制台 (Alt+B)',
+
+            batchStatusReady: '就绪',
+            batchStatusRunningSec: '{prefix}{phase}（{sec}秒）',
+            batchStatusRunning: '{prefix}{phase}',
+            batchStatusPausedHidden: '已暂停（切换标签页保护）',
+            batchStatusPausedManual: '已手动暂停',
+            batchStatusIdleMulti: '计划 {rounds} 轮 × {max} 岗（刷新归位「{tab}」{cityTag}）',
+            batchStatusIdleSingle: '锁定「{tab}」{cityTag} · 100% 原生通道',
+            batchKwBlockedTag: '（词拦{count}）',
+            batchProgressInit: '已投 0/{max}',
+            batchProgressMulti: '本轮 {done}/{max} · 累计 {totalDone}{kwTag}',
+            batchProgressSingle: '已投 {done}/{max} · 跳过 {skipped}{kwTag}',
+
+            panelTitle: 'BOSS 极速原生海投引擎 v{version}',
+            panelSub: '100% 原生通道 · 零闪烁留页 · 自动下一岗',
+            btnCloseEsc: '关闭 (Esc)',
+            statToday: '今日投递',
+            statTotal: '累计投递',
+            statAdvance: '自动连滑',
+            tabSettings: '设置',
+            tabBatch: '批量',
+            tabLedger: '账本',
+            tabHelp: '帮助',
+
+            optEnabledTitle: '零闪烁自动「留在此页」',
+            optEnabledDesc: '100% 走原生沟通渠道，首帧前隐形关闭成功弹窗，不误吞验证码/上限',
+            optAutoAdvanceTitle: '投完自动丝滑滑到下一岗',
+            optAutoAdvanceDesc: '确认送达后自动选中左侧下一张卡片、居中跟滚并继续浏览',
+            optPacingTitle: '切下一岗确认节奏',
+            optPacingDesc: '留出极短视觉确认，避免恍惚没看清是否投出',
+            optPacingInstant: '极速',
+            optPacingSmooth: '丝滑',
+            optPacingRelaxed: '从容',
+            optSkipAppliedTitle: '智能跳过已投岗位',
+            optSkipAppliedDesc: '自动滑向下一岗时，自动绕开此前已经投递过的岗位',
+            optResetScrollTitle: '切岗后右侧 JD 自动回顶',
+            optResetScrollDesc: '无缝从新岗位的标题、薪资和第一行描述看起',
+            optAutoLoadMoreTitle: '触底自动预拉更多岗位',
+            optAutoLoadMoreDesc: '快刷到左侧列表末尾时自动触发原生懒加载不断档',
+            optMarkCardTitle: '左侧卡片显示「已投」微标',
+            optMarkCardDesc: '一眼分辨列表里哪些岗位已经打过招呼',
+            optShowToastTitle: '极轻角落微提示（含去沟通/回看）',
+            optShowToastDesc: '不遮挡视线，悬停暂停；关闭即纯静默无提示模式',
+            optToastPosTitle: '微提示停靠位置',
+            optToastPosBR: '右下',
+            optToastPosTR: '右上',
+            optToastPosBC: '底中',
+            optShiftBypassTitle: 'Shift + 点击临时直达聊天',
+            optShiftBypassDesc: '遇到特别心仪的岗位，按住 Shift 点沟通可保留原弹窗',
+            optHotkeysTitle: '开启零冲突键盘流',
+            optHotkeysDesc: 'J/→ 跳过 · K/← 回看 · Enter/D 投递 · S 收藏（不抢 JD 上下滚动）',
+            optDockTitle: '显示左下角极简悬浮胶囊',
+            optDockDesc: '关闭后仍可随时按 Alt+B 或通过油猴菜单打开控制台',
+            optUiLangTitle: '界面语言',
+            optUiLangDesc: '跟随系统将自动匹配浏览器或系统默认语言',
+            optLangAuto: '跟随系统',
+
+            btnStartBatch: '从当前岗位开始批量巡航',
+            btnPause: '暂停',
+            btnResumeCruise: '继续巡航',
+            btnStopEsc: '急停 (Esc)',
+            optBatchMaxTitle: '每轮投递数量',
+            optBatchMaxDesc: '每轮投满后自动收工或刷新接力下一轮',
+            optBatchMaxUnit: '{n}岗',
+            optBatchRoundsTitle: '自动刷新轮数',
+            optBatchRoundsDesc: '>1 轮时每轮结束自动刷新页面拉新推荐流并接力续投',
+            optBatchRoundUnit: '{n}轮',
+            optBatchCooldownTitle: '轮间护号冷却',
+            optBatchCooldownDesc: '刷新切回原标签后的缓冲休息时间（期间随时可 Esc 取消）',
+            optBatchCooldownUnit: '{n}秒',
+            optBatchRestoreTabTitle: '刷新后自动归位原标签与地点',
+            optBatchRestoreTabDesc: '解决刷新跳回「推荐」或地点变回「全国」：自动切回原标签与城市再续投',
+            optBatchSpeedTitle: '拟人随机节拍',
+            optBatchSpeedDesc: '双随机抖动 + 每 6~8 岗自动长停顿，绝非机器人等距点击',
+            optSpeedSafe: '护号(3.5-6.8秒)',
+            optSpeedBalanced: '平衡',
+            optSpeedFast: '快速',
+            optSkipZombieTitle: '跳过僵尸 HR',
+            optSkipZombieDesc: '自动绕开「半年前活跃 / 年前活跃」等长期不登录的岗位',
+            optStrictHrTitle: '仅投本周内活跃 HR',
+            optStrictHrDesc: '更严格筛选：只投在线/刚刚/今日/昨日/3日内/本周活跃的 HR',
+            optDedupeCompTitle: '今日同公司去重',
+            optDedupeCompDesc: '同一家公司今日/本轮只投 1 个岗位，防止连轰同一家 HR',
+            optPauseHiddenTitle: '切换标签页自动暂停',
+            optPauseHiddenDesc: '切去别的页面时自动暂停巡航，切回来自动续跑（防后台撞验证）',
+            optSimReadTitle: '拟人轻滚右侧 JD',
+            optSimReadDesc: '投递前轻扫一下 JD（更像真人，且留给你一眼看清按 Esc 拦截的机会）',
+            optMatchJdTitle: '黑名单深度扫描职位描述（JD 正文）',
+            optMatchJdDesc: '开启后黑名单同时扫描标题、公司、标签与完整 JD 正文，精准拦截正文里隐藏的屏蔽词',
+            optIncludeJdTitle: '白名单同时扫描 JD 正文（宽松模式）',
+            optIncludeJdDesc: '默认关闭＝白名单严格只匹配「岗位标题」更精准；开启后正文里出现必含词也会放行',
+            lblWhitelist: '必含关键词（白名单 · 默认仅匹配岗位标题）',
+            phWhitelist: '留空不限，例：前端, 后端, 运营, 架构（默认严格匹配岗位标题，命中任意即投）',
+            lblBlacklist: '屏蔽关键词（黑名单 · 标题 / 公司 / 标签 / JD正文）',
+            phBlacklist: '例：外包, 驻场, 电销, 高提成, 客服（标题/公司/标签/JD正文命中即跳过）',
+            btnKwSelfCheck: '🔍 实测当前岗位（深度透视 JD 抓取与关键词命中结果）',
+            kwCheckPass: '✅ 实测判定：当前岗位【会投递】',
+            kwCheckBlock: '⛔ 实测判定：当前岗位【会跳过】→ {reason}',
+            kwCheckJobLine: '当前岗位：{title} ｜ {company}',
+            kwCheckRuleLine: '生效规则：白名单 {inc} 词（{incScope}） · 黑名单 {exc} 词（{excScope}）',
+            kwCheckJdLine: '抓到 JD 正文：{len} 字（来源：{src}）',
+            kwCheckSnippetLine: '正文预览：{snippet}',
+            kwCheckNoJdHint: '（未抓到正文，请先点选左侧任意一个岗位）',
+            kwCheckListLine: '左侧列表快检 ({total} 张)：仅标题/公司/标签即命中黑名单 {excHits} 张{incSuffix}',
+            kwCheckListIncSuffix: ' · 标题不符白名单 {miss} 张',
+
+            histSearchPlaceholder: '搜索已投职位 / 公司 / 城市...',
+            histFilterToday: '今日',
+            histFilterAll: '全部',
+            histEmptySearch: '未找到匹配的投递记录',
+            histEmptyToday: '今天还没有投递记录，点击「立即沟通」开始丝滑海投吧',
+            histEmptyAll: '暂无投递记录',
+            histBtnChat: '沟通',
+            histBtnJobTitle: '查看岗位详情',
+            btnExportCsv: '导出表格（Excel 可用）',
+            btnClearLedger: '清空本地账本',
+            confirmClearLedger: '确定清空全部 {count} 条本地投递账本记录吗？（不会影响 BOSS 聊天记录）',
+            toastLedgerCleared: '已清空本地投递账本',
+            csvHeaderTime: '投递时间',
+            csvHeaderTitle: '职位名称',
+            csvHeaderCompany: '公司名称',
+            csvHeaderSalary: '薪资',
+            csvHeaderCity: '城市',
+            csvHeaderHr: 'HR',
+            csvHeaderJobUrl: '岗位链接',
+            csvHeaderChatUrl: '沟通链接',
+            csvFilename: 'BOSS直聘投递记录-{date}.csv',
+            toastCsvExported: '已导出 {count} 条投递记录表格',
+            jsonFilename: 'BOSS直聘海投备份-{date}.json',
+            toastJsonExported: '已导出完整数据备份',
+
+            kbdApplyDesc: '原生「立即沟通」并自动滑向下一岗',
+            kbdNextDesc: '跳过当前岗位，滑向下一岗',
+            kbdPrevDesc: '滑回上一岗重新查看',
+            kbdFavDesc: '原生收藏 / 取消收藏当前岗位',
+            kbdShiftKey: 'Shift + 点击',
+            kbdShiftDesc: '临时放行原弹窗，直接进入聊天',
+            kbdEscDesc: '批量巡航中即时急停 / 关闭面板',
+            kbdPanelDesc: '呼出 / 收起本控制台',
+            btnExportJson: '导出完整备份',
+            btnResetConfig: '恢复默认配置',
+            toastConfigReset: '已恢复推荐默认配置',
+
+            diagRouteSplit: '左右分屏列表页（全功能就绪）',
+            diagRouteDetail: '独立职位详情页（原生留页就绪）',
+            diagRouteOther: '列表/其他页',
+            diagLineRoute: '当前路由模式：{mode}',
+            diagNone: '无',
+            diagLineTabs: '识别到期望/行业标签 ({count})：{list}',
+            diagCityFiltered: '{city}（多轮刷新自动保持）',
+            diagCityDefault: '未指定城市（默认）',
+            diagCityNotFound: '未检测到地点栏',
+            diagLineCity: '识别到地点筛选：{status}',
+            diagBtnDetected: '已识别',
+            diagBtnSelectJob: '待选中岗位',
+            diagJdCount: '{len} 字（{src}）',
+            diagJdMissing: '未抓到（请先选中一个岗位）',
+            diagLineCards: '检测到左侧岗位卡片：{cards} 张 · 原生沟通按钮：{btn} · 当前 JD 正文：{jd}',
+            diagScopeTitleJd: '标题+JD',
+            diagScopeTitleOnly: '仅标题',
+            diagScopeWithJd: '含JD正文',
+            diagLineKw: '关键词筛选：白名单 {inc} 词（{incScope}）· 黑名单 {exc} 词（{excScope}）',
+            diagLineNet: '被动网络探测：列表捕获 {lists} 次 · 投递确认 {adds} 次',
+            diagLearnedDefault: '默认（官方打招呼弹窗 + 文案双核验）',
+            diagLineLearned: '已学习弹窗特征：{sel}',
+            diagLineSafety: '安全熔断保护触发：{count} 次（验证码/上限 100% 自动放行）',
+
+            menuOpenPanel: '⚙️ 打开 BOSS 极速海投控制台 (Alt+B)',
+            menuStopBatch: '⏹️ 紧急停止批量巡航 (Esc)',
+            menuOpenBatch: '🚀 打开安全拟人批量巡航面板',
+            menuAutoStayOn: '🟢 零闪烁自动留页：已开启（点击暂停）',
+            menuAutoStayOff: '⚪ 零闪烁自动留页：已暂停（点击开启）',
+            toastMenuStayOn: '已开启零闪烁自动留页',
+            toastMenuStayOff: '已暂停自动留页',
+            menuAutoAdvanceOn: '⚡ 投完自动滑到下一岗：已开启',
+            menuAutoAdvanceOff: '⏸️ 投完自动滑到下一岗：已关闭',
+            toastMenuAdvanceOn: '已开启：投完自动下一岗',
+            toastMenuAdvanceOff: '已关闭：仅静默留页',
+            menuOpenLedger: '📋 查看投递账本 / 导出表格',
+            menuHideDock: '👁️ 隐藏左下角悬浮胶囊',
+            menuShowDock: '👁️ 显示左下角悬浮胶囊',
+        },
+    });
+
+    function detectSystemLocale() {
+        try {
+            const rawList = [];
+            if (Array.isArray(navigator.languages)) rawList.push(...navigator.languages);
+            if (navigator.language) rawList.push(navigator.language);
+            if (navigator.userLanguage) rawList.push(navigator.userLanguage);
+            for (const raw of rawList) {
+                const tag = String(raw || '').trim().toLowerCase();
+                if (!tag) continue;
+                return tag.startsWith('zh') ? 'zh' : 'en';
+            }
+        } catch (_) { }
+        return 'en';
+    }
+
+    function resolveUiLocale() {
+        if (config && (config.uiLang === 'en' || config.uiLang === 'zh')) return config.uiLang;
+        return detectSystemLocale();
+    }
+
+    function t(key, vars = null) {
+        const lang = resolveUiLocale();
+        const dict = I18N[lang] || I18N.en;
+        let str = Object.prototype.hasOwnProperty.call(dict, key)
+            ? dict[key]
+            : (Object.prototype.hasOwnProperty.call(I18N.en, key) ? I18N.en[key] : key);
+        if (vars && typeof vars === 'object') {
+            for (const [k, v] of Object.entries(vars)) {
+                str = str.replaceAll(`{${k}}`, v === null || v === undefined ? '' : String(v));
+            }
+        }
+        return str;
+    }
+
+    function formatDescSource(srcKey) {
+        if (srcKey === 'dom_body') return t('descSrcDom');
+        if (srcKey === 'semantic_block') return t('descSrcSemantic');
+        if (srcKey === 'structural_fallback') return t('descSrcFallback');
+        if (srcKey === 'passive_api') return t('descSrcApi');
+        return t('descSrcNone');
+    }
+
+    function isFallbackJobTitle(title) {
+        const s = compactText(title);
+        if (!s) return true;
+        return s === compactText(I18N.zh.jobCurrentFallback) || s === compactText(I18N.en.jobCurrentFallback);
+    }
 
     const MAX_HISTORY = 2000;
     const MAX_JOB_CACHE = 2500;
@@ -309,9 +1122,9 @@
 
     function formatRelativeTime(ts) {
         const diff = Math.max(0, Date.now() - Number(ts || 0));
-        if (diff < 60000) return '刚刚';
-        if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
-        if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
+        if (diff < 60000) return t('timeJustNow');
+        if (diff < 3600000) return t('timeMinsAgo', { n: Math.floor(diff / 60000) });
+        if (diff < 86400000) return t('timeHoursAgo', { n: Math.floor(diff / 3600000) });
         const d = new Date(ts);
         return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
@@ -412,6 +1225,7 @@
         const rounds = Number(src.batchRounds);
         const cooldownSec = Number(src.batchRoundCooldownSec);
         return {
+            uiLang: VALID_UI_LANGS.has(src.uiLang) ? src.uiLang : DEFAULT_CONFIG.uiLang,
             enabled: src.enabled !== undefined ? Boolean(src.enabled) : DEFAULT_CONFIG.enabled,
             autoAdvance: src.autoAdvance !== undefined ? Boolean(src.autoAdvance) : DEFAULT_CONFIG.autoAdvance,
             advancePacing: VALID_ADVANCE_PACING.has(src.advancePacing) ? src.advancePacing : DEFAULT_CONFIG.advancePacing,
@@ -455,7 +1269,7 @@
                 id: String(item.id || `a_${item.ts || Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
                 jobId,
                 key: String(item.key || makeJobKey(jobId, title, company)),
-                title: title || '未命名岗位',
+                title: title || t('jobUnnamed'),
                 company,
                 salary: cleanSafeText(item.salary, 40),
                 city: normText(item.city).slice(0, 30),
@@ -695,7 +1509,7 @@
 
                 if (status === 403 || status === 429 || code !== 0) {
                     // 平台返回限制/异常/验证码：立刻解除隐形护盾并即时熔断批量巡航，绝不吞掉官方提醒也不再继续重试！
-                    const errDesc = msg || `平台返回状态码 ${status !== 200 ? status : code}`;
+                    const errDesc = msg || t('errPlatformStatusCode', { code: status !== 200 ? status : code });
                     if (applySession && (applySession.state === 'armed' || applySession.state === 'closing')) {
                         disarmStealth('api_error', errDesc);
                         stats.safetyGuards += 1;
@@ -1005,7 +1819,7 @@
         return {
             jobId: finalJobId,
             key: makeJobKey(finalJobId, finalTitle, finalCompany),
-            title: finalTitle || '当前岗位',
+            title: finalTitle || t('jobCurrentFallback'),
             company: finalCompany,
             salary: cached?.salary || rawSalary,
             city: cached?.city || city,
@@ -1100,7 +1914,7 @@
                     .join('\n');
                 if (combined.length > domDescription.length) {
                     domDescription = combined;
-                    domDescSource = 'DOM正文';
+                    domDescSource = 'dom_body';
                 }
             }
         }
@@ -1134,7 +1948,7 @@
                 for (const cand of candidateBlocks) {
                     if (cand.length > domDescription.length) {
                         domDescription = cand;
-                        domDescSource = '语义区块';
+                        domDescSource = 'semantic_block';
                     }
                 }
             }
@@ -1154,7 +1968,7 @@
                 const joined = chunks.join('\n');
                 if (joined.length > domDescription.length) {
                     domDescription = joined;
-                    domDescSource = '结构兜底';
+                    domDescSource = 'structural_fallback';
                 }
             }
         }
@@ -1195,13 +2009,14 @@
         const cachedDesc = cached?.description || '';
         const useDomDesc = domDescription.length >= cachedDesc.length;
         const finalDescription = useDomDesc ? domDescription : cachedDesc;
-        const descriptionSource = finalDescription ? (useDomDesc ? (domDescSource || 'DOM正文') : '被动接口') : '未抓到';
+        const descriptionSourceKey = finalDescription ? (useDomDesc ? (domDescSource || 'dom_body') : 'passive_api') : 'none';
+        const descriptionSource = formatDescSource(descriptionSourceKey);
         const finalTags = [cached?.tags || '', domTags].filter(Boolean).join(' ').trim();
 
         return {
             jobId: finalJobId,
             key: makeJobKey(finalJobId, finalTitle, finalCompany),
-            title: finalTitle || '当前岗位',
+            title: finalTitle || t('jobCurrentFallback'),
             company: finalCompany,
             industry: cached?.industry || '',
             salary: cached?.salary || cleanSafeText(salaryEl?.textContent || '', 40),
@@ -1210,6 +2025,7 @@
             bossTitle: cached?.bossTitle || domBossTitle,
             activeDesc: cached?.activeDesc || domActiveDesc,
             description: finalDescription,
+            descriptionSourceKey,
             descriptionSource,
             tags: finalTags,
             jobUrl: (detailLink && detailLink.href)
@@ -1309,7 +2125,7 @@
         return false;
     }
 
-    function decorateAppliedCards() {
+    function decorateAppliedCards(forceRefresh = false) {
         if (!isRouteActive || getRouteKind() === 'detail') return;
         const cards = getJobCards();
         for (const card of cards) {
@@ -1317,15 +2133,18 @@
             const existingBadge = card.querySelector(':scope > .boss-ult-card-badge, .boss-ult-card-badge');
             if (applied && config.markAppliedCard) {
                 card.dataset.bossUltApplied = '1';
-                if (!existingBadge) {
+                if (existingBadge && forceRefresh) {
+                    existingBadge.remove();
+                }
+                if (!existingBadge || forceRefresh) {
                     const pos = window.getComputedStyle(card).position;
                     if (pos === 'static') card.style.position = 'relative';
                     const badge = el('span', {
                         className: 'boss-ult-card-badge',
-                        title: '已通过 BOSS 极速原生海投引擎发送招呼语',
+                        title: t('cardBadgeTitle'),
                     }, [
                         svgIcon('check', 11, 2.6),
-                        '已投',
+                        t('cardBadgeText'),
                     ]);
                     card.appendChild(badge);
                 }
@@ -1343,7 +2162,7 @@
 
         const job = {
             jobId: detailInfo?.jobId || cardInfo?.jobId || '',
-            title: detailInfo?.title && detailInfo.title !== '当前岗位' ? detailInfo.title : (cardInfo?.title || '当前岗位'),
+            title: detailInfo?.title && !isFallbackJobTitle(detailInfo.title) ? detailInfo.title : (cardInfo?.title || t('jobCurrentFallback')),
             company: detailInfo?.company || cardInfo?.company || '',
             salary: detailInfo?.salary || cardInfo?.salary || '',
             city: detailInfo?.city || cardInfo?.city || '',
@@ -1524,13 +2343,13 @@
         }, 120);
 
         if (isBatchActive()) {
-            pushBatchLog('info', `已自动确认官方提醒（剩余 ${remaining} 次机会）`, `今日已与 ${used} 位 BOSS 沟通`);
+            pushBatchLog('info', t('logQuotaDismissed', { remaining }), t('logQuotaDismissedSub', { used }));
         }
         if (config.showToast) {
             showToast({
                 kind: 'info',
-                title: `官方提醒：今日已沟通 ${used} 位 · 还剩 ${remaining} 次`,
-                subtitle: '已自动点击「好」继续，无须手动干预',
+                title: t('toastQuotaTitle', { used, remaining }),
+                subtitle: t('toastQuotaSub'),
                 duration: 2600,
             });
         }
@@ -1713,18 +2532,18 @@
         // 延迟极短一帧清理隐藏属性（若是异常中止则立刻同步还原，保证验证码/上限框 0ms 立现）
         if (reason === 'danger_dialog' || reason === 'api_error') {
             restoreStealthHiddenNodes();
-            notifyBatchApplyResult('danger', detailMsg || '检测到平台验证或沟通限制');
+            notifyBatchApplyResult('danger', detailMsg || t('errPlatformLimitOrVerify'));
             if (config.showToast) {
                 showToast({
                     kind: 'warn',
-                    title: isBatchActive() ? '批量巡航已熔断急停 · 请处理官方提示' : '已自动暂停 · 请查看官方提示',
-                    subtitle: detailMsg ? detailMsg.slice(0, 42) : '检测到平台验证或沟通限制，已原样保留弹窗',
+                    title: isBatchActive() ? t('toastBreakerBatchTitle') : t('toastBreakerManualTitle'),
+                    subtitle: detailMsg ? detailMsg.slice(0, 42) : t('toastBreakerDefaultSub'),
                     duration: 4600,
                 });
             }
         } else {
             if (reason === 'timeout') {
-                notifyBatchApplyResult('timeout', '投递确认超时');
+                notifyBatchApplyResult('timeout', t('errApplyConfirmTimeout'));
             }
             scheduleSafeRestoreStealthNodes(Date.now() + 380);
         }
@@ -1838,7 +2657,7 @@
             id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             jobId: job.jobId || '',
             key: job.key || makeJobKey(job.jobId, job.title, job.company),
-            title: job.title || '当前岗位',
+            title: job.title || t('jobCurrentFallback'),
             company: job.company || '',
             salary: cleanSafeText(job.salary || '', 40),
             city: job.city || '',
@@ -1896,26 +2715,37 @@
             if (entry.company) subParts.push(entry.company);
             if (entry.salary) subParts.push(entry.salary);
             if (hitDailyWarn) {
-                subParts.push(`今日已投 ${stats.todayApplies} 个，注意平台日上限`);
+                subParts.push(t('toastDailyWarnSub', { count: stats.todayApplies }));
             } else if (managedByBatch) {
-                const rTag = batchState.totalRounds > 1 ? `第${batchState.currentRound}/${batchState.totalRounds}轮 · ` : '批量巡航 ';
-                subParts.push(`${rTag}${batchState.appliedInRun + 1}/${config.batchMaxCount}`);
+                subParts.push(
+                    batchState.totalRounds > 1
+                        ? t('toastBatchProgressRound', {
+                            cur: batchState.currentRound,
+                            total: batchState.totalRounds,
+                            done: batchState.appliedInRun + 1,
+                            max: config.batchMaxCount,
+                        })
+                        : t('toastBatchProgressSingle', {
+                            done: batchState.appliedInRun + 1,
+                            max: config.batchMaxCount,
+                        })
+                );
             } else if (shouldAdvance) {
-                subParts.push('已留此页 · 自动切下一岗');
+                subParts.push(t('toastStayedAndAdvancing'));
             } else {
-                subParts.push('已静默留在此页');
+                subParts.push(t('toastStayedSilently'));
             }
 
             const actions = [];
             if (shouldAdvance && session.activeCard && session.activeCard.isConnected) {
                 actions.push({
-                    label: '回看',
+                    label: t('toastBtnRewind'),
                     onClick: () => selectJobCardSmoothly(session.activeCard, { resetDetail: true, reason: 'rewind' }),
                 });
             }
             if (entry.chatUrl) {
                 actions.push({
-                    label: '去沟通',
+                    label: t('toastBtnChat'),
                     primary: true,
                     onClick: () => window.open(entry.chatUrl, '_blank', 'noopener,noreferrer'),
                 });
@@ -1923,7 +2753,7 @@
 
             showToast({
                 kind: hitDailyWarn ? 'warn' : 'success',
-                title: `已投 · ${entry.title}`,
+                title: t('toastAppliedTitle', { title: entry.title }),
                 subtitle: subParts.join(' · '),
                 actions,
                 duration: hitDailyWarn ? 4500 : (managedByBatch ? 1900 : TOAST_DURATION_MS),
@@ -2178,7 +3008,7 @@
         // 向上已到首条
         if (direction < 0) {
             if (config.showToast) {
-                showToast({ kind: 'info', title: '已经是当前列表第 1 个岗位', duration: 1600 });
+                showToast({ kind: 'info', title: t('toastFirstJob'), duration: 1600 });
             }
             return false;
         }
@@ -2219,7 +3049,7 @@
             // 尝试翻页按钮（若为传统分页搜索页）
             if (tryClickPaginationNext()) {
                 if (config.showToast) {
-                    showToast({ kind: 'info', title: '本页已刷完 · 正在前往下一页', duration: 2200 });
+                    showToast({ kind: 'info', title: t('toastNextPage'), duration: 2200 });
                 }
                 return true;
             }
@@ -2228,8 +3058,8 @@
         if (config.showToast) {
             showToast({
                 kind: 'info',
-                title: '当前列表已全部刷完',
-                subtitle: config.skipAppliedJobs ? '后面暂无未投递岗位，可调整筛选条件继续海投' : '已到达列表末尾',
+                title: t('toastListEndTitle'),
+                subtitle: config.skipAppliedJobs ? t('toastListEndSubSkipped') : t('toastListEndSubEnd'),
                 duration: 2600,
             });
         }
@@ -2826,10 +3656,10 @@
         if (!cleanTarget || cleanTarget === '城市') return { ok: true, already: true };
 
         const curCity = detectCurrentCityFilter();
-        if (!curCity) return { ok: false, reason: '未检测到页面地点筛选按钮' };
+        if (!curCity) return { ok: false, reason: t('errCityBtnNotFound') };
         if (isSameCityName(curCity.text, cleanTarget)) return { ok: true, already: true };
 
-        setBatchPhase(`还原地点「${cleanTarget}」`);
+        setBatchPhase(t('phaseRestoreCity', { city: cleanTarget }));
         const beforeOverlays = new Set(findCandidateCityPickerContainers());
         const beforeSig = getTopCardsSignature();
         const beforeApi = lastApiDiag.seenList;
@@ -2882,7 +3712,7 @@
 
         if (!isBatchRunAlive(runId)) return { ok: false, reason: 'stopped' };
         if (!picker) {
-            return { ok: false, reason: '未能打开官方城市选择面板' };
+            return { ok: false, reason: t('errCityPanelOpenFailed') };
         }
 
         // 2) 优先在当前可见区域（如热门城市 / 全国）精确查找目标城市
@@ -2918,7 +3748,7 @@
             if (closeBtn && typeof closeBtn.click === 'function') {
                 try { closeBtn.click(); } catch (_) { }
             }
-            return { ok: false, reason: `城市面板中未找到「${cleanTarget}」` };
+            return { ok: false, reason: t('errCityNotFoundInPanel', { city: cleanTarget }) };
         }
 
         // 4) 原生点击目标城市选项（若带确认按钮则一并点击）
@@ -2960,7 +3790,7 @@
         if (!isBatchRunAlive(runId)) return { ok: false, reason: 'stopped' };
         const finalCity = detectCurrentCityFilter();
         if (!synced && !(finalCity && isSameCityName(finalCity.text, cleanTarget))) {
-            return { ok: false, reason: `未能确认地点切换回「${cleanTarget}」` };
+            return { ok: false, reason: t('errCityConfirmFailed', { city: cleanTarget }) };
         }
 
         // 若下拉框未自动关闭，轻点其关闭图标收起（绝不派发 Esc 以免触发急停）
@@ -3089,7 +3919,7 @@
                 if (batchState.pendingApplyResolver === resolve) {
                     batchState.pendingApplyResolver = null;
                     batchState.pendingApplyTimer = null;
-                    resolve({ outcome: 'timeout', payload: '超时未收到平台投递确认' });
+                    resolve({ outcome: 'timeout', payload: t('errApplyTimeoutWait') });
                 }
             }, timeoutMs);
         });
@@ -3110,7 +3940,7 @@
         return true;
     }
 
-    async function interruptibleBatchWait(totalMs, runId, phaseLabel = '拟人休整') {
+    async function interruptibleBatchWait(totalMs, runId, phaseLabel = t('phaseHumanRest')) {
         let remaining = Math.max(0, totalMs);
         let lastShownSec = -1;
         while (remaining > 0) {
@@ -3204,7 +4034,7 @@
         }
 
         // 兜底：若卡片与详情标题格式略有差异，只要右侧标题已明显切换为全新岗位且非占位符亦视为已同步
-        if (prevSig && curSig && curSig !== prevSig && rightTitle && rightTitle !== '当前岗位' && (!prevTitle || rightTitle !== prevTitle)) {
+        if (prevSig && curSig && curSig !== prevSig && rightTitle && !isFallbackJobTitle(rightTitle) && (!prevTitle || rightTitle !== prevTitle)) {
             return true;
         }
         return false;
@@ -3227,7 +4057,7 @@
             && (isCardActive(targetCard) || findActiveJobCard().card === targetCard);
 
         if (!alreadyActive) {
-            setBatchPhase('切岗同步中');
+            setBatchPhase(t('phaseSyncingCard'));
             selectJobCardSmoothly(targetCard, { resetDetail: true, forceSmooth: true });
         } else {
             scrollCardIntoComfortableView(targetCard, false);
@@ -3325,7 +4155,7 @@
     }
 
     function evaluateJobForBatch(card, cardInfo, detailInfo, chatBtn, opts = {}) {
-        const title = detailInfo?.title && detailInfo.title !== '当前岗位' ? detailInfo.title : (cardInfo?.title || '');
+        const title = detailInfo?.title && !isFallbackJobTitle(detailInfo.title) ? detailInfo.title : (cardInfo?.title || '');
         const company = detailInfo?.company || cardInfo?.company || '';
         const jobId = detailInfo?.jobId || cardInfo?.jobId || '';
         const key = makeJobKey(jobId, title, company);
@@ -3333,27 +4163,27 @@
         const activeDesc = detailInfo?.activeDesc || cardInfo?.activeDesc || cachedByJobId?.activeDesc || '';
 
         if (!chatBtn || !isElementVisible(chatBtn)) {
-            return { ok: false, reason: '未检测到沟通按钮', title, company };
+            return { ok: false, reason: t('skipNoChatBtn'), title, company };
         }
         if (chatBtn.disabled || chatBtn.classList.contains('is-disabled') || chatBtn.classList.contains('disabled')) {
-            return { ok: false, reason: '按钮已禁用', title, company };
+            return { ok: false, reason: t('skipBtnDisabled'), title, company };
         }
         const btnText = compactText(chatBtn.textContent);
         if (CONTINUED_CHAT_TEXT_RE.test(btnText)) {
-            return { ok: false, reason: '已沟通过', title, company };
+            return { ok: false, reason: t('skipAlreadyChatted'), title, company };
         }
         if (!APPLY_BTN_TEXT_RE.test(btnText)) {
-            return { ok: false, reason: `按钮状态异常(${btnText || '空'})`, title, company };
+            return { ok: false, reason: t('skipBtnAbnormal', { text: btnText || t('labelEmpty') }), title, company };
         }
 
         if (config.skipAppliedJobs) {
             if (isCardAlreadyApplied(card) || (jobId && appliedKeys.has(`id:${jobId}`)) || (key && appliedKeys.has(key))) {
-                return { ok: false, reason: '历史账本已投', title, company };
+                return { ok: false, reason: t('skipLedgerApplied'), title, company };
             }
         }
 
         if (config.batchDedupeCompany && company && hasAppliedCompanyToday(company)) {
-            return { ok: false, reason: `今日已投过同公司(${company})`, title, company };
+            return { ok: false, reason: t('skipSameCompanyToday', { company }), title, company };
         }
 
         const cardTags = card
@@ -3366,7 +4196,7 @@
         const tagsAll = [detailInfo?.tags || '', cachedByJobId?.tags || '', cardTags].filter(Boolean).join(' ');
         const bossTitle = detailInfo?.bossTitle || cachedByJobId?.bossTitle || '';
         const industry = detailInfo?.industry || cachedByJobId?.industry || '';
-        const allTitles = [detailInfo?.title && detailInfo.title !== '当前岗位' ? detailInfo.title : '', cardInfo?.title || ''].filter(Boolean).join(' ');
+        const allTitles = [detailInfo?.title && !isFallbackJobTitle(detailInfo.title) ? detailInfo.title : '', cardInfo?.title || ''].filter(Boolean).join(' ');
         const allCompanies = [detailInfo?.company || '', cardInfo?.company || ''].filter(Boolean).join(' ');
         const jdDescRaw = detailInfo?.description || '';
         const cachedDescRaw = cachedByJobId?.description || '';
@@ -3380,18 +4210,18 @@
             const headerCompact = headerNorm.replace(/\s+/g, '');
             for (const kw of excludeList) {
                 if (doesTextMatchKeyword(headerNorm, headerCompact, kw)) {
-                    return { ok: false, kwBlocked: true, matchedKw: kw, matchedField: '标题/公司/标签', reason: `标题/标签命中黑名单「${kw}」`, title, company };
+                    return { ok: false, kwBlocked: true, matchedKw: kw, matchedField: 'header', reason: t('skipBlacklistedHeader', { kw }), title, company };
                 }
             }
             if (config.batchMatchJdContent) {
                 if (opts.jdUnverified || !jdDesc) {
-                    return { ok: false, kwBlocked: true, reason: 'JD正文未加载完成，安全跳过防漏筛', title, company };
+                    return { ok: false, kwBlocked: true, reason: t('skipJdUnloadedSafe'), title, company };
                 }
                 const descNorm = normalizeForKeywordMatch(jdDesc);
                 const descCompact = descNorm.replace(/\s+/g, '');
                 for (const kw of excludeList) {
                     if (doesTextMatchKeyword(descNorm, descCompact, kw)) {
-                        return { ok: false, kwBlocked: true, matchedKw: kw, matchedField: 'JD正文', reason: `JD正文命中黑名单「${kw}」`, title, company };
+                        return { ok: false, kwBlocked: true, matchedKw: kw, matchedField: 'jd', reason: t('skipBlacklistedJd', { kw }), title, company };
                     }
                 }
             }
@@ -3403,26 +4233,26 @@
             const titleHitKw = includeList.find((kw) => doesTextMatchKeyword(titleNorm, titleCompact, kw));
             if (!titleHitKw) {
                 if (!config.batchIncludeMatchJd) {
-                    return { ok: false, kwBlocked: true, reason: '岗位标题未命中必含词', title, company };
+                    return { ok: false, kwBlocked: true, reason: t('skipWhitelistTitleMiss'), title, company };
                 }
                 if (opts.jdUnverified && !jdDesc) {
-                    return { ok: false, kwBlocked: true, reason: 'JD正文未加载完成，无法核验必含词', title, company };
+                    return { ok: false, kwBlocked: true, reason: t('skipJdUnloadedWhitelist'), title, company };
                 }
                 const fullNorm = normalizeForKeywordMatch(`${allTitles} ${tagsAll} ${jdDesc}`);
                 const fullCompact = fullNorm.replace(/\s+/g, '');
                 const fullHitKw = includeList.find((kw) => doesTextMatchKeyword(fullNorm, fullCompact, kw));
                 if (!fullHitKw) {
-                    return { ok: false, kwBlocked: true, reason: '标题与JD正文均未命中必含词', title, company };
+                    return { ok: false, kwBlocked: true, reason: t('skipWhitelistFullMiss'), title, company };
                 }
             }
         }
 
         if (activeDesc) {
             if (config.batchSkipInactiveHr && HR_ZOMBIE_RE.test(activeDesc)) {
-                return { ok: false, reason: `僵尸HR(${activeDesc})`, title, company };
+                return { ok: false, reason: t('skipZombieHr', { activeDesc }), title, company };
             }
             if (config.batchStrictActiveHr && !HR_HOT_ACTIVE_RE.test(activeDesc)) {
-                return { ok: false, reason: `活跃度偏低(${activeDesc})`, title, company };
+                return { ok: false, reason: t('skipLowActivityHr', { activeDesc }), title, company };
             }
         }
 
@@ -3442,15 +4272,15 @@
             }
         }
         const glanceMs = 520 + Math.round(Math.random() * 580);
-        return interruptibleBatchWait(glanceMs, runId, '目视核验中');
+        return interruptibleBatchWait(glanceMs, runId, t('phaseVisualCheck'));
     }
 
     function pauseBatchRun(reason = 'manual') {
         if (batchState.status !== 'running') return;
         batchState.status = 'paused';
         batchState.autoPausedByHidden = reason === 'tab_hidden';
-        setBatchPhase(reason === 'tab_hidden' ? '切页自动暂停' : '已暂停', 0);
-        pushBatchLog('info', reason === 'tab_hidden' ? '检测到切换标签页，已自动暂停' : '已手动暂停巡航');
+        setBatchPhase(reason === 'tab_hidden' ? t('phasePausedHidden') : t('phasePausedManual'), 0);
+        pushBatchLog('info', reason === 'tab_hidden' ? t('logPausedHidden') : t('logPausedManual'));
         syncUiState();
         registerMenuCommands();
     }
@@ -3460,8 +4290,8 @@
         if (reason === 'tab_visible' && !batchState.autoPausedByHidden) return;
         batchState.status = 'running';
         batchState.autoPausedByHidden = false;
-        setBatchPhase('恢复巡航中', 0);
-        pushBatchLog('info', reason === 'tab_visible' ? '返回页面，自动恢复巡航' : '已恢复批量巡航');
+        setBatchPhase(t('phaseResuming'), 0);
+        pushBatchLog('info', reason === 'tab_visible' ? t('logResumedVisible') : t('logResumedManual'));
         syncUiState();
         registerMenuCommands();
     }
@@ -3485,20 +4315,31 @@
             const totalAllApplied = batchState.totalAppliedAllRounds + batchState.appliedInRun;
             const totalAllSkipped = batchState.totalSkippedAllRounds + batchState.skippedInRun;
             const roundPrefix = batchState.totalRounds > 1
-                ? `共 ${batchState.currentRound}/${batchState.totalRounds} 轮 · 累计投递 ${totalAllApplied} 个（本轮 ${batchState.appliedInRun} 个 · 跳过 ${totalAllSkipped} 个）`
-                : `成功投递 ${batchState.appliedInRun} 个 · 跳过 ${batchState.skippedInRun} 个`;
+                ? t('batchSummaryMultiRound', {
+                    cur: batchState.currentRound,
+                    total: batchState.totalRounds,
+                    totalApplied: totalAllApplied,
+                    roundApplied: batchState.appliedInRun,
+                    totalSkipped: totalAllSkipped,
+                })
+                : t('batchSummarySingleRound', {
+                    applied: batchState.appliedInRun,
+                    skipped: batchState.skippedInRun,
+                });
             const titleMap = {
-                manual: '批量巡航已停止',
-                user_esc: '已急停 (Esc) · 批量巡航结束',
-                completed: batchState.totalRounds > 1 ? `全部 ${batchState.totalRounds} 轮批量巡航圆满完成` : '本轮批量巡航圆满完成',
-                safety_breaker: '风控熔断 · 批量巡航已自动急停',
-                list_end: '列表已全部巡航完毕',
-                empty_round: '本轮无可投新岗位，已自动停止防空转',
-                tab_restore_failed: '未找到原期望标签，已安全停止（防误投推荐页）',
-                city_restore_failed: '未能还原原地点筛选，已安全停止（防地点错乱）',
-                filter_lost: '检测到筛选条件变动，已安全停止防误投',
-                consecutive_errors: '连续异常自动保护停止',
-                route_changed: '已离开职位列表，巡航自动停止',
+                manual: t('stopTitleManual'),
+                user_esc: t('stopTitleEsc'),
+                completed: batchState.totalRounds > 1
+                    ? t('stopTitleCompletedMulti', { total: batchState.totalRounds })
+                    : t('stopTitleCompletedSingle'),
+                safety_breaker: t('stopTitleBreaker'),
+                list_end: t('stopTitleListEnd'),
+                empty_round: t('stopTitleEmptyRound'),
+                tab_restore_failed: t('stopTitleTabRestoreFailed'),
+                city_restore_failed: t('stopTitleCityRestoreFailed'),
+                filter_lost: t('stopTitleFilterLost'),
+                consecutive_errors: t('stopTitleConsecutiveErrors'),
+                route_changed: t('stopTitleRouteChanged'),
             };
             const isWarn = reason === 'safety_breaker'
                 || reason === 'consecutive_errors'
@@ -3506,12 +4347,12 @@
                 || reason === 'city_restore_failed'
                 || reason === 'filter_lost';
             const kind = isWarn ? 'warn' : (reason === 'completed' ? 'success' : 'info');
-            pushBatchLog(kind === 'success' ? 'ok' : kind, titleMap[reason] || '批量巡航结束', msg || roundPrefix);
+            pushBatchLog(kind === 'success' ? 'ok' : kind, titleMap[reason] || t('stopTitleDefault'), msg || roundPrefix);
             if (config.showToast || isWarn || reason === 'user_esc' || reason === 'completed') {
                 showToast({
                     kind,
-                    title: titleMap[reason] || '批量巡航已结束',
-                    subtitle: msg ? `${msg}（${roundPrefix}）` : roundPrefix,
+                    title: titleMap[reason] || t('stopTitleDefault'),
+                    subtitle: msg ? t('stopToastSubWithMsg', { msg, summary: roundPrefix }) : roundPrefix,
                     duration: isWarn ? 5200 : 3800,
                 });
             }
@@ -3537,24 +4378,24 @@
 
         const nextRound = batchState.currentRound + 1;
         const totalRounds = batchState.totalRounds;
-        const tabLabel = batchState.targetTabCore || '当前标签';
-        const citySuffix = batchState.targetCityText ? ` · 地点「${batchState.targetCityText}」` : '';
+        const tabLabel = batchState.targetTabCore || t('labelCurrentTab');
+        const citySuffix = batchState.targetCityText ? t('labelCitySuffix', { city: batchState.targetCityText }) : '';
 
         pushBatchLog(
             'ok',
-            `第 ${batchState.currentRound}/${totalRounds} 轮完成（投递 ${batchState.appliedInRun} 个）`,
-            `4秒后自动刷新并切回「${tabLabel}」${citySuffix}开启第 ${nextRound} 轮`
+            t('logRoundComplete', { cur: batchState.currentRound, total: totalRounds, applied: batchState.appliedInRun }),
+            t('logRoundCompleteSub', { tab: tabLabel, citySuffix, next: nextRound })
         );
         if (config.showToast) {
             showToast({
                 kind: 'success',
-                title: `第 ${batchState.currentRound}/${totalRounds} 轮完成 · 准备刷新下一轮`,
-                subtitle: `4秒后自动刷新并归位「${tabLabel}」${citySuffix}（按 Esc 可取消）`,
+                title: t('toastNextRoundTitle', { cur: batchState.currentRound, total: totalRounds }),
+                subtitle: t('toastNextRoundSub', { tab: tabLabel, citySuffix }),
                 duration: 3800,
             });
         }
 
-        const waitOk = await interruptibleBatchWait(4000, myRunId, `刷新接力第${nextRound}轮`);
+        const waitOk = await interruptibleBatchWait(4000, myRunId, t('phaseReloadRelay', { next: nextRound }));
         if (!waitOk || !isBatchRunAlive(myRunId)) return;
 
         // 写入仅对本标签页生效的接力快照，然后原生刷新页面
@@ -3596,15 +4437,15 @@
         batchState.appliedCompaniesInRun.clear();
         batchState.logs = [];
 
-        setBatchPhase(`第${batchState.currentRound}/${batchState.totalRounds}轮·等待页面加载`);
+        setBatchPhase(t('phaseRelayWaitMount', { cur: batchState.currentRound, total: batchState.totalRounds }));
         const targetSub = [
-            batchState.targetTabCore ? `标签：${batchState.targetTabCore}` : '',
-            batchState.targetCityText ? `地点：${batchState.targetCityText}` : '',
-            batchState.totalAppliedAllRounds > 0 ? `前序累计已投 ${batchState.totalAppliedAllRounds} 岗` : '',
-        ].filter(Boolean).join(' · ') || '默认列表';
+            batchState.targetTabCore ? t('labelTabPrefix', { tab: batchState.targetTabCore }) : '',
+            batchState.targetCityText ? t('labelCityPrefix', { city: batchState.targetCityText }) : '',
+            batchState.totalAppliedAllRounds > 0 ? t('labelPrevAppliedTotal', { count: batchState.totalAppliedAllRounds }) : '',
+        ].filter(Boolean).join(' · ') || t('labelDefaultList');
         pushBatchLog(
             'info',
-            `刷新接力成功 · 准备第 ${batchState.currentRound}/${batchState.totalRounds} 轮`,
+            t('logRelayResumed', { cur: batchState.currentRound, total: batchState.totalRounds }),
             targetSub
         );
         syncUiState();
@@ -3622,7 +4463,7 @@
             if (!(await ensureBatchRunningOrPaused(myRunId))) return;
             const modalReason = getVisibleBlockingModalReason();
             if (modalReason) {
-                stopBatchRun('safety_breaker', `刷新后检测到弹窗：${modalReason}`);
+                stopBatchRun('safety_breaker', t('errModalAfterReload', { reason: modalReason }));
                 return;
             }
             const hasCards = getJobCards().length > 0;
@@ -3644,7 +4485,7 @@
 
         if (needRestoreTab) {
             const isTargetRecommend = batchState.targetTabCore === '推荐';
-            setBatchPhase(`核验并归位「${batchState.targetTabCore}」`);
+            setBatchPhase(t('phaseRestoreTab', { tab: batchState.targetTabCore }));
             const tabs = findExpectTabs();
             let matched = tabs.find((t) => t.core === batchState.targetTabCore)
                 || tabs.find((t) => t.raw === batchState.targetTabRaw)
@@ -3659,9 +4500,9 @@
             if (!matched) {
                 if (isTargetRecommend && tabs.length === 0) {
                     // 账号未设置行业/期望标签栏、页面默认即推荐流时，无需中止
-                    pushBatchLog('info', '当前页面无多标签栏，继续在默认「推荐」流巡航');
+                    pushBatchLog('info', t('logNoMultiTabBar'));
                 } else {
-                    stopBatchRun('tab_restore_failed', `未找到「${batchState.targetTabCore}」标签，已安全停止防止误投`);
+                    stopBatchRun('tab_restore_failed', t('errTabNotFound', { tab: batchState.targetTabCore }));
                     return;
                 }
             } else {
@@ -3678,7 +4519,7 @@
                         if (!(await ensureBatchRunningOrPaused(myRunId))) return;
                         const modalReason = getVisibleBlockingModalReason();
                         if (modalReason) {
-                            stopBatchRun('safety_breaker', `切换标签时检测到弹窗：${modalReason}`);
+                            stopBatchRun('safety_breaker', t('errModalSwitchingTab', { reason: modalReason }));
                             return;
                         }
                         const tabActive = isMatchedTabCurrentlyActive(matched);
@@ -3693,7 +4534,7 @@
 
                     if (!(await ensureBatchRunningOrPaused(myRunId))) return;
                     if (!switched && !isMatchedTabCurrentlyActive(matched)) {
-                        stopBatchRun('tab_restore_failed', `未能确认切回「${batchState.targetTabCore}」，已安全停止`);
+                        stopBatchRun('tab_restore_failed', t('errTabSwitchVerifyFailed', { tab: batchState.targetTabCore }));
                         return;
                     }
                     // 给 Vue 500ms 渲染新列表卡片
@@ -3713,16 +4554,16 @@
                     return false;
                 };
                 if (!isTargetRecommend && hasSubstantiveFilterParams(checkpoint.filterSearch) && !location.search) {
-                    stopBatchRun('filter_lost', '切回标签后网址筛选条件丢失，已自动停机保护');
+                    stopBatchRun('filter_lost', t('errFilterParamsLost'));
                     return;
                 }
 
                 pushBatchLog(
                     'ok',
                     alreadyOnTarget
-                        ? `已确认位于「${matched.core || batchState.targetTabCore}」`
-                        : `已精准切回「${matched.core || batchState.targetTabCore}」`,
-                    '标签与列表已对齐'
+                        ? t('logTabAlreadyAligned', { tab: matched.core || batchState.targetTabCore })
+                        : t('logTabRestored', { tab: matched.core || batchState.targetTabCore }),
+                    t('logTabAlignedSub')
                 );
                 syncUiState();
             }
@@ -3734,28 +4575,33 @@
             if (!isBatchRunAlive(myRunId)) return;
             if (!cityRes.ok) {
                 if (cityRes.reason !== 'stopped') {
-                    stopBatchRun('city_restore_failed', cityRes.reason || `未能还原地点「${batchState.targetCityText}」`);
+                    stopBatchRun('city_restore_failed', cityRes.reason || t('errCityRestoreFallback', { city: batchState.targetCityText }));
                 }
                 return;
             }
             if (!cityRes.already) {
-                pushBatchLog('ok', `已精准还原地点「${batchState.targetCityText}」`, '列表已同步刷新');
+                pushBatchLog('ok', t('logCityRestored', { city: batchState.targetCityText }), t('logCityRestoredSub'));
                 syncUiState();
             }
         }
 
         // 3) 轮间护号冷却倒计时（随时按 Esc 可取消）
         const coolSec = Math.max(5, Number(config.batchRoundCooldownSec) || 20);
-        const cityReadyTag = batchState.targetCityText ? ` · 地点「${batchState.targetCityText}」` : '';
+        const cityReadyTag = batchState.targetCityText ? t('labelCitySuffix', { city: batchState.targetCityText }) : '';
         if (config.showToast) {
             showToast({
                 kind: 'info',
-                title: `第 ${batchState.currentRound}/${batchState.totalRounds} 轮就绪 · 已归位「${batchState.targetTabCore || '当前列表'}」${cityReadyTag}`,
-                subtitle: `护号冷却 ${coolSec} 秒后自动继续投递（按 Esc 可随时取消）`,
+                title: t('toastRoundReadyTitle', {
+                    cur: batchState.currentRound,
+                    total: batchState.totalRounds,
+                    tab: batchState.targetTabCore || t('labelCurrentList'),
+                    citySuffix: cityReadyTag,
+                }),
+                subtitle: t('toastRoundReadySub', { sec: coolSec }),
                 duration: 3400,
             });
         }
-        const coolOk = await interruptibleBatchWait(coolSec * 1000, myRunId, `第${batchState.currentRound}轮冷却`);
+        const coolOk = await interruptibleBatchWait(coolSec * 1000, myRunId, t('phaseRoundCooldown', { cur: batchState.currentRound }));
         if (!coolOk || !isBatchRunAlive(myRunId)) return;
 
         // 4) 正式接力执行本轮巡航
@@ -3774,7 +4620,7 @@
 
     async function loadMoreCardsForBatch(prevCount, runId) {
         if (!config.autoLoadMore) return getJobCards();
-        setBatchPhase('触底拉取更多岗位');
+        setBatchPhase(t('phaseLoadingMore'));
         const cards = getJobCards();
         triggerLazyLoadMore(cards);
 
@@ -3800,8 +4646,8 @@
         if (getRouteKind() !== 'split') {
             showToast({
                 kind: 'warn',
-                title: '请在 BOSS直聘 职位列表页开启批量巡航',
-                subtitle: '当前仅支持 BOSS直聘 左右分屏职位列表页',
+                title: t('toastBatchSplitOnlyTitle'),
+                subtitle: t('toastBatchSplitOnlySub'),
                 duration: 3000,
             });
             return;
@@ -3809,14 +4655,14 @@
 
         const initialCards = getJobCards();
         if (initialCards.length === 0) {
-            if (isRelay) stopBatchRun('list_end', '刷新后未检测到职位列表');
-            else showToast({ kind: 'warn', title: '未检测到左侧岗位列表，请等待页面加载完成', duration: 2400 });
+            if (isRelay) stopBatchRun('list_end', t('errNoJobListAfterReload'));
+            else showToast({ kind: 'warn', title: t('toastNoJobList'), duration: 2400 });
             return;
         }
 
         if (hasVisibleBlockingModal()) {
-            if (isRelay) stopBatchRun('safety_breaker', '检测到官方弹窗/验证');
-            else showToast({ kind: 'warn', title: '请先关闭当前页面弹窗/验证后再启动巡航', duration: 2800 });
+            if (isRelay) stopBatchRun('safety_breaker', t('errModalDetected'));
+            else showToast({ kind: 'warn', title: t('toastCloseModalFirst'), duration: 2800 });
             return;
         }
 
@@ -3880,14 +4726,24 @@
         batchState.kwBlockedInRun = 0;
         batchState.consecutiveErrors = 0;
         batchState.appliedCompaniesInRun.clear();
-        setBatchPhase(batchState.totalRounds > 1 ? `第${batchState.currentRound}/${batchState.totalRounds}轮启动` : '启动巡航中');
+        setBatchPhase(
+            batchState.totalRounds > 1
+                ? t('phaseRoundStarting', { cur: batchState.currentRound, total: batchState.totalRounds })
+                : t('phaseBatchStarting')
+        );
 
-        const roundTag = batchState.totalRounds > 1 ? `第 ${batchState.currentRound}/${batchState.totalRounds} 轮 · ` : '';
+        const roundTag = batchState.totalRounds > 1
+            ? t('batchRoundPrefix', { cur: batchState.currentRound, total: batchState.totalRounds })
+            : '';
         const lockParts = [];
-        if (batchState.targetTabCore) lockParts.push(`标签「${batchState.targetTabCore}」`);
-        if (batchState.targetCityText) lockParts.push(`地点「${batchState.targetCityText}」`);
-        const tabHint = lockParts.length > 0 ? `锁定${lockParts.join('·')} · ` : '';
-        pushBatchLog('info', `${roundTag}启动巡航（本轮上限 ${config.batchMaxCount} 岗）`, `${tabHint}按 Esc 随时即时急停`);
+        if (batchState.targetTabCore) lockParts.push(t('labelLockTab', { tab: batchState.targetTabCore }));
+        if (batchState.targetCityText) lockParts.push(t('labelLockCity', { city: batchState.targetCityText }));
+        const tabHint = lockParts.length > 0 ? t('labelLockHint', { locked: lockParts.join(' · ') }) : '';
+        pushBatchLog(
+            'info',
+            t('logBatchStarted', { roundTag, max: config.batchMaxCount }),
+            t('logBatchStartedSub', { tabHint })
+        );
         syncUiState();
         registerMenuCommands();
 
@@ -3920,7 +4776,7 @@
                     visitedCards = new WeakSet();
                     visitedJobKeys.clear();
                     endRetries = 0;
-                    const waitReset = await interruptibleBatchWait(900, myRunId, '等待新列表加载');
+                    const waitReset = await interruptibleBatchWait(900, myRunId, t('phaseWaitNewList'));
                     if (!waitReset) return;
                     continue;
                 }
@@ -3932,7 +4788,7 @@
                 }
                 const preModalReason = getVisibleBlockingModalReason();
                 if (preModalReason) {
-                    stopBatchRun('safety_breaker', `检测到弹窗：${preModalReason}`);
+                    stopBatchRun('safety_breaker', t('errModalPrefix', { reason: preModalReason }));
                     return;
                 }
                 if (batchState.appliedInRun >= config.batchMaxCount) {
@@ -3974,8 +4830,8 @@
                         }
                     }
                     if (tryClickPaginationNext()) {
-                        pushBatchLog('info', '本页已巡航完，自动翻到下一页');
-                        const okWait = await interruptibleBatchWait(2200, myRunId, '等待下一页加载');
+                        pushBatchLog('info', t('logPageFinishedNext'));
+                        const okWait = await interruptibleBatchWait(2200, myRunId, t('phaseWaitNextPage'));
                         if (!okWait) return;
                         visitedCards = new WeakSet();
                         endRetries = 0;
@@ -3986,7 +4842,7 @@
                         if (batchState.appliedInRun > 0) {
                             await triggerNextRoundReload(myRunId, 'list_end_refresh');
                         } else {
-                            stopBatchRun('empty_round', '整页已无可投递的新岗位，避免无意义重复刷新');
+                            stopBatchRun('empty_round', t('errEmptyRound'));
                         }
                         return;
                     }
@@ -4004,24 +4860,24 @@
 
                 if (!synced) {
                     batchState.skippedInRun += 1;
-                    pushBatchLog('skip', '详情加载超时，安全跳过', extractJobInfoFromCard(targetCard)?.title || '');
+                    pushBatchLog('skip', t('logDetailTimeoutSkip'), extractJobInfoFromCard(targetCard)?.title || '');
                     syncUiState();
-                    await interruptibleBatchWait(450, myRunId, '切换下一岗');
+                    await interruptibleBatchWait(450, myRunId, t('phaseSwitchingNext'));
                     continue;
                 }
 
                 // 3) 投递前智能过滤漏斗
-                setBatchPhase('智能筛选中');
+                setBatchPhase(t('phaseFiltering'));
                 const verdict = evaluateJobForBatch(targetCard, synced.cardInfo, synced.detailInfo, synced.chatBtn, {
                     jdUnverified: synced.jdUnverified,
                 });
                 if (!verdict.ok) {
                     batchState.skippedInRun += 1;
                     if (verdict.kwBlocked) batchState.kwBlockedInRun += 1;
-                    pushBatchLog('skip', `跳过 · ${verdict.title || '未知岗位'}`, verdict.reason);
+                    pushBatchLog('skip', t('logSkippedJob', { title: verdict.title || t('jobUnknown') }), verdict.reason);
                     syncUiState();
                     // 跳过岗位仅需极短自然浏览间隔（320~620ms）
-                    const skipWaitOk = await interruptibleBatchWait(320 + Math.round(Math.random() * 300), myRunId, '跳过中');
+                    const skipWaitOk = await interruptibleBatchWait(320 + Math.round(Math.random() * 300), myRunId, t('phaseSkipping'));
                     if (!skipWaitOk) return;
                     continue;
                 }
@@ -4033,20 +4889,20 @@
                 // 点击前最后一次安全体检 + 卡片一致性校验 + 最终实时关键词复核（根除晚渲染 JD 漏筛、手动切卡错投和弹窗冲突）
                 const clickModalReason = getVisibleBlockingModalReason();
                 if (clickModalReason) {
-                    stopBatchRun('safety_breaker', `投递前检测到弹窗：${clickModalReason}`);
+                    stopBatchRun('safety_breaker', t('errModalBeforeApply', { reason: clickModalReason }));
                     return;
                 }
                 const liveBtn = findPrimaryApplyButton();
                 if (!liveBtn || !APPLY_BTN_TEXT_RE.test(compactText(liveBtn.textContent))) {
                     batchState.skippedInRun += 1;
-                    pushBatchLog('skip', `跳过 · ${verdict.title}`, '按钮状态已变更');
+                    pushBatchLog('skip', t('logSkippedJob', { title: verdict.title }), t('skipBtnStateChanged'));
                     syncUiState();
                     continue;
                 }
                 const liveDetail = extractJobInfoFromDetail(synced.cardInfo?.jobId || '');
                 if (!targetCard.isConnected || !isDetailSyncedWithCard(synced.cardInfo, liveDetail, '')) {
                     batchState.skippedInRun += 1;
-                    pushBatchLog('skip', `跳过 · ${verdict.title}`, '选中岗位已变动，防止错投');
+                    pushBatchLog('skip', t('logSkippedJob', { title: verdict.title }), t('skipSelectionChanged'));
                     syncUiState();
                     continue;
                 }
@@ -4054,7 +4910,7 @@
                 if (!finalVerdict.ok) {
                     batchState.skippedInRun += 1;
                     if (finalVerdict.kwBlocked) batchState.kwBlockedInRun += 1;
-                    pushBatchLog('skip', `跳过 · ${finalVerdict.title || verdict.title}`, finalVerdict.reason);
+                    pushBatchLog('skip', t('logSkippedJob', { title: finalVerdict.title || verdict.title }), finalVerdict.reason);
                     syncUiState();
                     continue;
                 }
@@ -4062,7 +4918,7 @@
                 // 5) 触发 100% 原生「立即沟通」点击，并等待隐形原生引擎回调真实结果（若撞上 120 次额度提醒框则自动点「好」后静默重试 1 次）
                 let res = null;
                 for (let attempt = 0; attempt < 2; attempt++) {
-                    setBatchPhase(attempt === 0 ? '发送原生打招呼' : '确认提醒后重试');
+                    setBatchPhase(attempt === 0 ? t('phaseSendingGreet') : t('phaseRetryingAfterQuota'));
                     const clickTargetBtn = attempt === 0 ? liveBtn : findPrimaryApplyButton();
                     if (!clickTargetBtn || !APPLY_BTN_TEXT_RE.test(compactText(clickTargetBtn.textContent))) {
                         res = { outcome: 'skipped_changed', payload: null };
@@ -4072,12 +4928,12 @@
                     try {
                         clickTargetBtn.click();
                     } catch (_) {
-                        notifyBatchApplyResult('timeout', '触发原生点击失败');
+                        notifyBatchApplyResult('timeout', t('errNativeClickFailed'));
                     }
                     res = await outcomePromise;
                     if (!isBatchRunAlive(myRunId)) return;
                     if (res.outcome === 'quota_reminder_retry' && attempt === 0) {
-                        const waitAfterDismiss = await interruptibleBatchWait(500, myRunId, '已确认官方提醒');
+                        const waitAfterDismiss = await interruptibleBatchWait(500, myRunId, t('phaseQuotaDismissed'));
                         if (!waitAfterDismiss) return;
                         continue;
                     }
@@ -4086,7 +4942,7 @@
                 if (!res || !isBatchRunAlive(myRunId)) return;
                 if (res.outcome === 'skipped_changed') {
                     batchState.skippedInRun += 1;
-                    pushBatchLog('skip', `跳过 · ${verdict.title}`, '按钮状态已变更');
+                    pushBatchLog('skip', t('logSkippedJob', { title: verdict.title }), t('skipBtnStateChanged'));
                     syncUiState();
                     continue;
                 }
@@ -4101,7 +4957,7 @@
                     if (compKey) batchState.appliedCompaniesInRun.add(compKey);
                     pushBatchLog(
                         'ok',
-                        `已投 (${batchState.appliedInRun}/${config.batchMaxCount}) · ${appliedTitle}`,
+                        t('logBatchApplied', { done: batchState.appliedInRun, max: config.batchMaxCount, title: appliedTitle }),
                         [appliedCompany, appliedActive].filter(Boolean).join(' · ')
                     );
                     syncUiState();
@@ -4124,29 +4980,29 @@
 
                     // 6) 随机拟人节拍冷却
                     const coolMs = computeHumanizedDelayMs(batchState.appliedInRun);
-                    const waited = await interruptibleBatchWait(coolMs, myRunId, '拟人休整');
+                    const waited = await interruptibleBatchWait(coolMs, myRunId, t('phaseHumanRest'));
                     if (!waited) return;
                 } else if (res.outcome === 'danger') {
-                    stopBatchRun('safety_breaker', typeof res.payload === 'string' ? res.payload : '触发平台验证或上限');
+                    stopBatchRun('safety_breaker', typeof res.payload === 'string' ? res.payload : t('errPlatformLimitOrVerify'));
                     return;
                 } else if (res.outcome === 'stopped') {
                     return;
                 } else {
                     batchState.consecutiveErrors += 1;
                     batchState.skippedInRun += 1;
-                    pushBatchLog('warn', `未确认送达 · ${verdict.title}`, `连续异常 ${batchState.consecutiveErrors}/3`);
+                    pushBatchLog('warn', t('logUnconfirmedDelivery', { title: verdict.title }), t('logConsecutiveErrorsSub', { count: batchState.consecutiveErrors }));
                     syncUiState();
                     if (batchState.consecutiveErrors >= 3) {
-                        stopBatchRun('consecutive_errors', '连续 3 次未收到成功确认，为防风控已自动停止');
+                        stopBatchRun('consecutive_errors', t('errConsecutiveErrors'));
                         return;
                     }
-                    const retryWait = await interruptibleBatchWait(1800, myRunId, '异常缓冲');
+                    const retryWait = await interruptibleBatchWait(1800, myRunId, t('phaseErrorCooldown'));
                     if (!retryWait) return;
                 }
             }
         } catch (err) {
             if (isBatchRunAlive(myRunId)) {
-                stopBatchRun('consecutive_errors', String(err?.message || '未知运行时异常').slice(0, 48));
+                stopBatchRun('consecutive_errors', String(err?.message || t('errUnknownRuntime')).slice(0, 48));
             }
         }
     }
@@ -4174,7 +5030,7 @@
                     batchState.targetTabRaw = hitTab.raw;
                     batchState.targetTabIndex = hitTab.index;
                     batchState.listResetToken += 1;
-                    pushBatchLog('info', `已同步切换目标标签 → 「${hitTab.core}」`, '将从新列表首条继续巡航');
+                    pushBatchLog('info', t('logSyncedTabSwitch', { tab: hitTab.core }), t('logRescanFromTop'));
                 }
                 setTimeout(() => { if (uiRefs) syncBatchHud(); }, 180);
             } else if (e.target.closest('.city-select-dialog, .city-dialog, .boss-popup__wrapper, .boss-layer__wrapper, .dialog-wrap, [class*="city"]')) {
@@ -4185,7 +5041,11 @@
                         if (nextCity !== batchState.targetCityText) {
                             batchState.targetCityText = nextCity;
                             batchState.listResetToken += 1;
-                            pushBatchLog('info', nextCity ? `已同步切换锁定地点 → 「${nextCity}」` : '已取消地点锁定', '将从新列表首条继续巡航');
+                            pushBatchLog(
+                                'info',
+                                nextCity ? t('logSyncedCitySwitch', { city: nextCity }) : t('logClearedCityLock'),
+                                t('logRescanFromTop')
+                            );
                         }
                     }
                     if (uiRefs) syncBatchHud();
@@ -4212,8 +5072,8 @@
             if (config.showToast) {
                 showToast({
                     kind: 'info',
-                    title: 'Shift 直达模式 · 已放行原生弹窗',
-                    subtitle: '本次投递不会自动切走，可直接进入聊天',
+                    title: t('toastShiftBypassTitle'),
+                    subtitle: t('toastShiftBypassSub'),
                     duration: 2000,
                 });
             }
@@ -4275,16 +5135,16 @@
     function triggerPrimaryNativeApplyViaHotkey() {
         const btn = findPrimaryApplyButton();
         if (!btn) {
-            showToast({ kind: 'warn', title: '未找到当前岗位的沟通按钮', duration: 1800 });
+            showToast({ kind: 'warn', title: t('toastNoChatBtnFound'), duration: 1800 });
             return;
         }
         const txt = compactText(btn.textContent);
         if (CONTINUED_CHAT_TEXT_RE.test(txt)) {
             if (config.autoAdvance && getRouteKind() === 'split') {
-                showToast({ kind: 'info', title: '该岗位已沟通过 · 自动滑向下一岗', duration: 1500 });
+                showToast({ kind: 'info', title: t('toastAlreadyChattedNext'), duration: 1500 });
                 advanceToNextJob(null, -1, { direction: 1, fromHotkey: true });
             } else {
-                showToast({ kind: 'info', title: '该岗位已沟通过', duration: 1500 });
+                showToast({ kind: 'info', title: t('toastAlreadyChatted'), duration: 1500 });
             }
             return;
         }
@@ -5452,7 +6312,16 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
     }
 
     function exportHistoryCsv() {
-        const header = ['投递时间', '职位名称', '公司名称', '薪资', '城市', 'HR', '岗位链接', '沟通链接'];
+        const header = [
+            t('csvHeaderTime'),
+            t('csvHeaderTitle'),
+            t('csvHeaderCompany'),
+            t('csvHeaderSalary'),
+            t('csvHeaderCity'),
+            t('csvHeaderHr'),
+            t('csvHeaderJobUrl'),
+            t('csvHeaderChatUrl'),
+        ];
         const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
         const rows = historyList.map((h) => [
             formatDateTime(h.ts),
@@ -5465,8 +6334,8 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             h.chatUrl,
         ].map(esc).join(','));
         const csv = '\uFEFF' + [header.map(esc).join(','), ...rows].join('\r\n');
-        downloadTextFile(`BOSS直聘投递记录-${getTodayKey()}.csv`, csv, 'text/csv;charset=utf-8');
-        showToast({ kind: 'success', title: `已导出 ${historyList.length} 条投递记录表格`, duration: 2000 });
+        downloadTextFile(t('csvFilename', { date: getTodayKey() }), csv, 'text/csv;charset=utf-8');
+        showToast({ kind: 'success', title: t('toastCsvExported', { count: historyList.length }), duration: 2000 });
     }
 
     function exportHistoryJson() {
@@ -5477,8 +6346,8 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             config,
             history: historyList,
         };
-        downloadTextFile(`BOSS直聘海投备份-${getTodayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-        showToast({ kind: 'success', title: '已导出完整数据备份', duration: 2000 });
+        downloadTextFile(t('jsonFilename', { date: getTodayKey() }), JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+        showToast({ kind: 'success', title: t('toastJsonExported'), duration: 2000 });
     }
 
     function createSwitchRow(title, desc, checked, onToggle) {
@@ -5594,6 +6463,28 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         if (tabName === 'diag') renderDiagnostics();
     }
 
+    let lastResolvedLocale = resolveUiLocale();
+    let panelOutsideClickBound = false;
+
+    function rebuildUiForLocale(keepOpenIfOpen = true) {
+        lastResolvedLocale = resolveUiLocale();
+        const wasOpen = Boolean(uiRefs && uiRefs.panel && uiRefs.panel.classList.contains('open'));
+        const savedTab = activePanelTab;
+        if (uiRefs && uiRefs.root) {
+            try { uiRefs.root.remove(); } catch (_) { }
+        }
+        uiRefs = null;
+        if (isRouteActive && document.body) {
+            buildUi();
+            switchPanelTab(savedTab);
+            if (keepOpenIfOpen && wasOpen) {
+                openPanel(savedTab);
+            }
+        }
+        decorateAppliedCards(true);
+        registerMenuCommands();
+    }
+
     function renderBatchLog() {
         if (!uiRefs || !uiRefs.batchLogBox) return;
         const box = uiRefs.batchLogBox;
@@ -5602,7 +6493,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             box.appendChild(el('div', {
                 className: 'bqa-empty',
                 style: { padding: '14px 8px' },
-                textContent: '尚未启动巡航 · 每条投递与跳过原因都将透明显示在此',
+                textContent: t('batchLogEmpty'),
             }));
             return;
         }
@@ -5628,13 +6519,15 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         uiRefs.root.classList.toggle('hidden-dock', !active && !config.showFloatingDock);
 
         if (active) {
-            const roundBadge = batchState.totalRounds > 1 ? ` ${batchState.currentRound}/${batchState.totalRounds}轮` : '';
-            uiRefs.dockTitleText.textContent = paused ? `暂停${roundBadge}` : `巡航${roundBadge}`;
+            const hasMulti = batchState.totalRounds > 1;
+            uiRefs.dockTitleText.textContent = paused
+                ? (hasMulti ? t('dockTitlePausedRound', { cur: batchState.currentRound, total: batchState.totalRounds }) : t('dockTitlePaused'))
+                : (hasMulti ? t('dockTitleCruiseRound', { cur: batchState.currentRound, total: batchState.totalRounds }) : t('dockTitleCruise'));
             uiRefs.dockCount.textContent = `${batchState.appliedInRun}/${config.batchMaxCount}`;
             uiRefs.dockPhase.style.display = '';
             uiRefs.dockPhase.textContent = batchState.countdownSec > 0
-                ? `${batchState.phaseText} ${batchState.countdownSec}秒`
-                : (batchState.phaseText || '运行中');
+                ? t('dockPhaseSec', { phase: batchState.phaseText, sec: batchState.countdownSec })
+                : (batchState.phaseText || t('phaseRunning'));
             uiRefs.dockAdvanceBtn.style.display = 'none';
             uiRefs.dockBatchStartBtn.style.display = 'none';
             uiRefs.dockBatchPauseBtn.style.display = '';
@@ -5645,9 +6538,9 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 clearNode(uiRefs.dockBatchPauseBtn);
                 uiRefs.dockBatchPauseBtn.appendChild(svgIcon(wantIcon, 12, 2.2));
             }
-            uiRefs.dockBatchPauseBtn.title = paused ? '恢复批量巡航' : '暂停批量巡航';
+            uiRefs.dockBatchPauseBtn.title = paused ? t('dockResumeBatchTitle') : t('dockPauseBatchTitle');
         } else {
-            uiRefs.dockTitleText.textContent = '海投';
+            uiRefs.dockTitleText.textContent = t('dockTitleIdle');
             uiRefs.dockCount.textContent = String(stats.todayApplies);
             uiRefs.dockPhase.style.display = 'none';
             uiRefs.dockAdvanceBtn.style.display = '';
@@ -5659,38 +6552,52 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         // 同步批量面板内的进度卡片 & 当前实时识别到的期望标签与地点筛选
         uiRefs.batchHero.classList.toggle('running', active);
         const liveTab = active
-            ? (batchState.targetTabCore || '当前列表')
-            : (detectActiveExpectTab()?.core || '推荐/默认');
+            ? (batchState.targetTabCore || t('labelCurrentList'))
+            : (detectActiveExpectTab()?.core || t('labelRecDefault'));
         const liveCityText = active
             ? batchState.targetCityText
             : (detectCurrentCityFilter()?.isFiltered ? detectCurrentCityFilter().text : '');
-        const cityTag = liveCityText ? ` · 地点「${liveCityText}」` : '';
+        const cityTag = liveCityText ? t('labelCitySuffix', { city: liveCityText }) : '';
 
         if (batchState.status === 'running') {
-            const rPrefix = batchState.totalRounds > 1 ? `第${batchState.currentRound}/${batchState.totalRounds}轮 · ` : '';
+            const rPrefix = batchState.totalRounds > 1
+                ? t('batchRoundPrefix', { cur: batchState.currentRound, total: batchState.totalRounds })
+                : '';
             uiRefs.batchStatusText.textContent = batchState.countdownSec > 0
-                ? `${rPrefix}${batchState.phaseText}（${batchState.countdownSec}秒）`
-                : `${rPrefix}${batchState.phaseText || '正在处理'}`;
+                ? t('batchStatusRunningSec', { prefix: rPrefix, phase: batchState.phaseText, sec: batchState.countdownSec })
+                : t('batchStatusRunning', { prefix: rPrefix, phase: batchState.phaseText || t('phaseRunning') });
         } else if (paused) {
-            uiRefs.batchStatusText.textContent = batchState.autoPausedByHidden ? '已暂停（切换标签页保护）' : '已手动暂停';
+            uiRefs.batchStatusText.textContent = batchState.autoPausedByHidden
+                ? t('batchStatusPausedHidden')
+                : t('batchStatusPausedManual');
         } else {
             const plan = config.batchRounds > 1
-                ? `计划 ${config.batchRounds} 轮 × ${config.batchMaxCount} 岗（刷新归位「${liveTab}」${cityTag}）`
-                : `锁定「${liveTab}」${cityTag} · 100% 原生通道`;
+                ? t('batchStatusIdleMulti', { rounds: config.batchRounds, max: config.batchMaxCount, tab: liveTab, cityTag })
+                : t('batchStatusIdleSingle', { tab: liveTab, cityTag });
             uiRefs.batchStatusText.textContent = plan;
         }
 
         const pct = Math.min(100, Math.round((batchState.appliedInRun / Math.max(1, config.batchMaxCount)) * 100));
-        const kwTag = batchState.kwBlockedInRun > 0 ? `（词拦${batchState.kwBlockedInRun}）` : '';
+        const kwTag = batchState.kwBlockedInRun > 0 ? t('batchKwBlockedTag', { count: batchState.kwBlockedInRun }) : '';
         uiRefs.batchProgressText.textContent = batchState.totalRounds > 1 && active
-            ? `本轮 ${batchState.appliedInRun}/${config.batchMaxCount} · 累计 ${batchState.totalAppliedAllRounds + batchState.appliedInRun}${kwTag}`
-            : `已投 ${batchState.appliedInRun}/${config.batchMaxCount} · 跳过 ${batchState.skippedInRun}${kwTag}`;
+            ? t('batchProgressMulti', {
+                done: batchState.appliedInRun,
+                max: config.batchMaxCount,
+                totalDone: batchState.totalAppliedAllRounds + batchState.appliedInRun,
+                kwTag,
+            })
+            : t('batchProgressSingle', {
+                done: batchState.appliedInRun,
+                max: config.batchMaxCount,
+                skipped: batchState.skippedInRun,
+                kwTag,
+            });
         uiRefs.batchProgressFill.style.width = `${active ? pct : 0}%`;
 
         uiRefs.batchStartCta.style.display = active ? 'none' : '';
         uiRefs.batchPauseCta.style.display = active ? '' : 'none';
         uiRefs.batchStopCta.style.display = active ? '' : 'none';
-        uiRefs.batchPauseCta.textContent = paused ? '继续巡航' : '暂停';
+        uiRefs.batchPauseCta.textContent = paused ? t('btnResumeCruise') : t('btnPause');
     }
 
     function renderHistoryList() {
@@ -5717,7 +6624,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         if (filtered.length === 0) {
             container.appendChild(el('div', {
                 className: 'bqa-empty',
-                textContent: q ? '未找到匹配的投递记录' : (historyFilter === 'today' ? '今天还没有投递记录，点击「立即沟通」开始丝滑海投吧' : '暂无投递记录'),
+                textContent: q ? t('histEmptySearch') : (historyFilter === 'today' ? t('histEmptyToday') : t('histEmptyAll')),
             }));
             return;
         }
@@ -5736,7 +6643,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 ops.appendChild(el('button', {
                     type: 'button',
                     className: 'bqa-mini-btn accent',
-                    textContent: '沟通',
+                    textContent: t('histBtnChat'),
                     onClick: () => window.open(item.chatUrl, '_blank', 'noopener,noreferrer'),
                 }));
             }
@@ -5744,7 +6651,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 ops.appendChild(el('button', {
                     type: 'button',
                     className: 'bqa-mini-btn',
-                    title: '查看岗位详情',
+                    title: t('histBtnJobTitle'),
                     onClick: () => window.open(item.jobUrl, '_blank', 'noopener,noreferrer'),
                 }, [svgIcon('externalLink', 12, 2)]));
             }
@@ -5772,17 +6679,35 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const incKws = parseKeywordList(config.batchIncludeKw);
         const excKws = parseKeywordList(config.batchExcludeKw);
         const jdPreview = curDetail?.description
-            ? `${curDetail.description.length} 字（${curDetail.descriptionSource || 'DOM'}）`
-            : '未抓到（请先选中一个岗位）';
+            ? t('diagJdCount', { len: curDetail.description.length, src: curDetail.descriptionSource || 'DOM' })
+            : t('diagJdMissing');
+        const routeModeLabel = routeKind === 'split'
+            ? t('diagRouteSplit')
+            : (routeKind === 'detail' ? t('diagRouteDetail') : t('diagRouteOther'));
+        const cityStatus = curCity
+            ? (curCity.isFiltered ? t('diagCityFiltered', { city: curCity.text }) : t('diagCityDefault'))
+            : t('diagCityNotFound');
         uiRefs.diagBox.textContent = [
-            `当前路由模式：${routeKind === 'split' ? '左右分屏列表页（全功能就绪）' : (routeKind === 'detail' ? '独立职位详情页（原生留页就绪）' : '列表/其他页')}`,
-            `识别到期望/行业标签 (${tabs.length})：${tabs.map((t) => (activeTab && t.el === activeTab.el ? `[${t.core}]` : t.core)).join(' / ') || '无'}`,
-            `识别到地点筛选：${curCity ? (curCity.isFiltered ? `${curCity.text}（多轮刷新自动保持）` : '未指定城市（默认）') : '未检测到地点栏'}`,
-            `检测到左侧岗位卡片：${cardCount} 张 · 原生沟通按钮：${hasApplyBtn ? '已识别' : '待选中岗位'} · 当前 JD 正文：${jdPreview}`,
-            `关键词筛选：白名单 ${incKws.length} 词（${config.batchIncludeMatchJd ? '标题+JD' : '仅标题'}）· 黑名单 ${excKws.length} 词（${config.batchMatchJdContent ? '含JD正文' : '仅标题'}）`,
-            `被动网络探测：列表捕获 ${lastApiDiag.seenList} 次 · 投递确认 ${lastApiDiag.seenAdd} 次`,
-            `已学习弹窗特征：${learnedDialogSelector || '默认（官方打招呼弹窗 + 文案双核验）'}`,
-            `安全熔断保护触发：${stats.safetyGuards} 次（验证码/上限 100% 自动放行）`,
+            t('diagLineRoute', { mode: routeModeLabel }),
+            t('diagLineTabs', {
+                count: tabs.length,
+                list: tabs.map((tb) => (activeTab && tb.el === activeTab.el ? `[${tb.core}]` : tb.core)).join(' / ') || t('diagNone'),
+            }),
+            t('diagLineCity', { status: cityStatus }),
+            t('diagLineCards', {
+                cards: cardCount,
+                btn: hasApplyBtn ? t('diagBtnDetected') : t('diagBtnSelectJob'),
+                jd: jdPreview,
+            }),
+            t('diagLineKw', {
+                inc: incKws.length,
+                incScope: config.batchIncludeMatchJd ? t('diagScopeTitleJd') : t('diagScopeTitleOnly'),
+                exc: excKws.length,
+                excScope: config.batchMatchJdContent ? t('diagScopeWithJd') : t('diagScopeTitleOnly'),
+            }),
+            t('diagLineNet', { lists: lastApiDiag.seenList, adds: lastApiDiag.seenAdd }),
+            t('diagLineLearned', { sel: learnedDialogSelector || t('diagLearnedDefault') }),
+            t('diagLineSafety', { count: stats.safetyGuards }),
         ].join('\n');
         uiRefs.diagBox.style.whiteSpace = 'pre-line';
     }
@@ -5798,7 +6723,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         uiRefs.root.style.display = isRouteActive ? '' : 'none';
         uiRefs.dock.classList.toggle('paused', !config.enabled);
         uiRefs.dockAdvanceBtn.classList.toggle('active', Boolean(config.enabled && config.autoAdvance));
-        uiRefs.dockAdvanceBtn.title = config.autoAdvance ? '投完自动下一岗：已开启（点击切换）' : '投完自动下一岗：已关闭（点击切换）';
+        uiRefs.dockAdvanceBtn.title = config.autoAdvance ? t('dockAdvanceTitleOn') : t('dockAdvanceTitleOff');
 
         uiRefs.statToday.textContent = String(stats.todayApplies);
         uiRefs.statTotal.textContent = String(stats.totalApplies);
@@ -5830,6 +6755,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
 
         uiRefs.pacingBtns.forEach((b) => b.classList.toggle('active', b.dataset.val === config.advancePacing));
         uiRefs.toastPosBtns.forEach((b) => b.classList.toggle('active', b.dataset.val === config.toastPosition));
+        uiRefs.uiLangBtns.forEach((b) => b.classList.toggle('active', b.dataset.val === config.uiLang));
         uiRefs.batchMaxBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.val) === config.batchMaxCount));
         uiRefs.batchRoundBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.val) === config.batchRounds));
         uiRefs.batchCooldownBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.val) === config.batchRoundCooldownSec));
@@ -5858,14 +6784,14 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const root = el('div', { id: 'boss-ult-root' });
 
         // 1) 悬浮胶囊 Dock（空闲极简 · 巡航态自动变形为实时进度 HUD + 暂停 + 红色急停）
-        const dockTitleText = el('span', { textContent: '海投' });
+        const dockTitleText = el('span', { textContent: t('dockTitleIdle') });
         const dockCount = el('span', { className: 'bqa-dock-count', textContent: String(stats.todayApplies) });
         const dockPhase = el('span', { className: 'bqa-dock-phase', style: { display: 'none' } });
 
         const dockAdvanceBtn = el('button', {
             type: 'button',
             className: `bqa-dock-iconbtn${config.autoAdvance ? ' active' : ''}`,
-            title: '切换「投完自动滑到下一岗」',
+            title: t('dockAdvanceToggleTitle'),
             onClick: (ev) => {
                 ev.stopPropagation();
                 config.autoAdvance = !config.autoAdvance;
@@ -5873,7 +6799,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 syncUiState();
                 showToast({
                     kind: 'info',
-                    title: config.autoAdvance ? '已开启：投完自动滑向下一岗' : '已切换：仅静默留在此页（不自动切岗）',
+                    title: config.autoAdvance ? t('toastAutoAdvanceOn') : t('toastAutoAdvanceOff'),
                     duration: 1800,
                 });
             },
@@ -5882,7 +6808,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const dockBatchStartBtn = el('button', {
             type: 'button',
             className: 'bqa-dock-iconbtn',
-            title: '打开「批量巡航」配置与一键启动',
+            title: t('dockBatchStartTitle'),
             onClick: (ev) => {
                 ev.stopPropagation();
                 openPanel('batch');
@@ -5892,7 +6818,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const dockBatchPauseBtn = el('button', {
             type: 'button',
             className: 'bqa-dock-iconbtn active',
-            title: '暂停 / 继续批量巡航',
+            title: t('dockBatchPauseToggleTitle'),
             style: { display: 'none' },
             onClick: (ev) => {
                 ev.stopPropagation();
@@ -5904,7 +6830,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const dockBatchStopBtn = el('button', {
             type: 'button',
             className: 'bqa-dock-iconbtn stop',
-            title: '紧急停止批量巡航 (Esc)',
+            title: t('dockBatchStopTitle'),
             style: { display: 'none' },
             onClick: (ev) => {
                 ev.stopPropagation();
@@ -5915,7 +6841,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const dockPanelBtn = el('button', {
             type: 'button',
             className: 'bqa-dock-iconbtn',
-            title: '打开 BOSS 极速海投控制台 (Alt+B)',
+            title: t('dockPanelTitle'),
             onClick: (ev) => {
                 ev.stopPropagation();
                 togglePanel();
@@ -5989,100 +6915,116 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const statAdvance = el('div', { className: 'bqa-stat-num', textContent: '0' });
 
         const tabEngine = el('button', { type: 'button', className: 'bqa-tab active', onClick: () => switchPanelTab('engine') }, [
-            svgIcon('sliders', 12, 2), '设置',
+            svgIcon('sliders', 12, 2), t('tabSettings'),
         ]);
         const tabBatch = el('button', { type: 'button', className: 'bqa-tab', onClick: () => switchPanelTab('batch') }, [
-            svgIcon('play', 12, 2), '批量',
+            svgIcon('play', 12, 2), t('tabBatch'),
         ]);
         const tabHistory = el('button', { type: 'button', className: 'bqa-tab', onClick: () => switchPanelTab('history') }, [
-            svgIcon('history', 12, 2), '账本',
+            svgIcon('history', 12, 2), t('tabLedger'),
         ]);
         const tabDiag = el('button', { type: 'button', className: 'bqa-tab', onClick: () => switchPanelTab('diag') }, [
-            svgIcon('keyboard', 12, 2), '帮助',
+            svgIcon('keyboard', 12, 2), t('tabHelp'),
         ]);
 
         // --- Pane 1: 引擎设置 ---
         const swEnabledObj = createSwitchRow(
-            '零闪烁自动「留在此页」',
-            '100% 走原生沟通渠道，首帧前隐形关闭成功弹窗，不误吞验证码/上限',
+            t('optEnabledTitle'),
+            t('optEnabledDesc'),
             config.enabled,
-            (v) => { config.enabled = v; persistConfig(); syncUiState(); }
+            (v) => { config.enabled = v; persistConfig(); syncUiState(); registerMenuCommands(); }
         );
         const swAutoAdvanceObj = createSwitchRow(
-            '投完自动丝滑滑到下一岗',
-            '确认送达后自动选中左侧下一张卡片、居中跟滚并继续浏览',
+            t('optAutoAdvanceTitle'),
+            t('optAutoAdvanceDesc'),
             config.autoAdvance,
-            (v) => { config.autoAdvance = v; persistConfig(); syncUiState(); }
+            (v) => { config.autoAdvance = v; persistConfig(); syncUiState(); registerMenuCommands(); }
         );
         const pacingObj = createSegRow(
-            '切下一岗确认节奏',
-            '留出极短视觉确认，避免恍惚没看清是否投出',
+            t('optPacingTitle'),
+            t('optPacingDesc'),
             [
-                { value: 'instant', label: '极速' },
-                { value: 'smooth', label: '丝滑' },
-                { value: 'relaxed', label: '从容' },
+                { value: 'instant', label: t('optPacingInstant') },
+                { value: 'smooth', label: t('optPacingSmooth') },
+                { value: 'relaxed', label: t('optPacingRelaxed') },
             ],
             config.advancePacing,
             (v) => { config.advancePacing = v; persistConfig(); syncUiState(); }
         );
         const swSkipAppliedObj = createSwitchRow(
-            '智能跳过已投岗位',
-            '自动滑向下一岗时，自动绕开此前已经投递过的岗位',
+            t('optSkipAppliedTitle'),
+            t('optSkipAppliedDesc'),
             config.skipAppliedJobs,
             (v) => { config.skipAppliedJobs = v; persistConfig(); syncUiState(); }
         );
         const swResetScrollObj = createSwitchRow(
-            '切岗后右侧 JD 自动回顶',
-            '无缝从新岗位的标题、薪资和第一行描述看起',
+            t('optResetScrollTitle'),
+            t('optResetScrollDesc'),
             config.resetDetailScroll,
             (v) => { config.resetDetailScroll = v; persistConfig(); syncUiState(); }
         );
         const swAutoLoadMoreObj = createSwitchRow(
-            '触底自动预拉更多岗位',
-            '快刷到左侧列表末尾时自动触发原生懒加载不断档',
+            t('optAutoLoadMoreTitle'),
+            t('optAutoLoadMoreDesc'),
             config.autoLoadMore,
             (v) => { config.autoLoadMore = v; persistConfig(); syncUiState(); }
         );
         const swMarkCardObj = createSwitchRow(
-            '左侧卡片显示「已投」微标',
-            '一眼分辨列表里哪些岗位已经打过招呼',
+            t('optMarkCardTitle'),
+            t('optMarkCardDesc'),
             config.markAppliedCard,
             (v) => { config.markAppliedCard = v; persistConfig(); decorateAppliedCards(); syncUiState(); }
         );
         const swShowToastObj = createSwitchRow(
-            '极轻角落微提示（含去沟通/回看）',
-            '不遮挡视线，悬停暂停；关闭即纯静默无提示模式',
+            t('optShowToastTitle'),
+            t('optShowToastDesc'),
             config.showToast,
             (v) => { config.showToast = v; persistConfig(); syncUiState(); }
         );
         const toastPosObj = createSegRow(
-            '微提示停靠位置',
+            t('optToastPosTitle'),
             '',
             [
-                { value: 'bottom-right', label: '右下' },
-                { value: 'top-right', label: '右上' },
-                { value: 'bottom-center', label: '底中' },
+                { value: 'bottom-right', label: t('optToastPosBR') },
+                { value: 'top-right', label: t('optToastPosTR') },
+                { value: 'bottom-center', label: t('optToastPosBC') },
             ],
             config.toastPosition,
             (v) => { config.toastPosition = v; persistConfig(); syncUiState(); }
         );
         const swShiftBypassObj = createSwitchRow(
-            'Shift + 点击临时直达聊天',
-            '遇到特别心仪的岗位，按住 Shift 点沟通可保留原弹窗',
+            t('optShiftBypassTitle'),
+            t('optShiftBypassDesc'),
             config.shiftBypass,
             (v) => { config.shiftBypass = v; persistConfig(); syncUiState(); }
         );
         const swHotkeysObj = createSwitchRow(
-            '开启零冲突键盘流',
-            'J/→ 跳过 · K/← 回看 · Enter/D 投递 · S 收藏（不抢 JD 上下滚动）',
+            t('optHotkeysTitle'),
+            t('optHotkeysDesc'),
             config.enableHotkeys,
             (v) => { config.enableHotkeys = v; persistConfig(); syncUiState(); }
         );
         const swDockObj = createSwitchRow(
-            '显示左下角极简悬浮胶囊',
-            '关闭后仍可随时按 Alt+B 或通过油猴菜单打开控制台',
+            t('optDockTitle'),
+            t('optDockDesc'),
             config.showFloatingDock,
-            (v) => { config.showFloatingDock = v; persistConfig(); syncUiState(); }
+            (v) => { config.showFloatingDock = v; persistConfig(); syncUiState(); registerMenuCommands(); }
+        );
+        const uiLangObj = createSegRow(
+            t('optUiLangTitle'),
+            t('optUiLangDesc'),
+            [
+                { value: 'auto', label: t('optLangAuto') },
+                { value: 'en', label: 'English' },
+                { value: 'zh', label: '简体中文' },
+            ],
+            config.uiLang,
+            (v) => {
+                const nextLang = VALID_UI_LANGS.has(v) ? v : 'auto';
+                config.uiLang = nextLang;
+                persistConfig();
+                rebuildUiForLocale(true);
+            }
         );
 
         const paneEngine = el('div', { className: 'bqa-pane active' }, [
@@ -6101,12 +7043,13 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 swShiftBypassObj.row,
                 swHotkeysObj.row,
                 swDockObj.row,
+                uiLangObj.row,
             ]),
         ]);
 
         // --- Pane 1.5: 安全拟人批量巡航 ---
-        const batchStatusText = el('div', { className: 'bqa-batch-status', textContent: '就绪' });
-        const batchProgressText = el('div', { className: 'bqa-batch-progress-text', textContent: '已投 0/25' });
+        const batchStatusText = el('div', { className: 'bqa-batch-status', textContent: t('batchStatusReady') });
+        const batchProgressText = el('div', { className: 'bqa-batch-progress-text', textContent: t('batchProgressInit', { max: config.batchMaxCount }) });
         const batchProgressFill = el('div', { className: 'bqa-progress-fill' });
 
         const batchStartCta = el('button', {
@@ -6117,13 +7060,13 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 // 启动后自动收起面板不挡视线，左下角胶囊实时显示进度+急停
                 if (isBatchActive()) closePanel();
             },
-        }, [svgIcon('play', 13, 2.3), '从当前岗位开始批量巡航']);
+        }, [svgIcon('play', 13, 2.3), t('btnStartBatch')]);
 
         const batchPauseCta = el('button', {
             type: 'button',
             className: 'bqa-cta-btn secondary',
             style: { display: 'none' },
-            textContent: '暂停',
+            textContent: t('btnPause'),
             onClick: () => {
                 if (batchState.status === 'running') pauseBatchRun('manual');
                 else if (batchState.status === 'paused') resumeBatchRun('manual');
@@ -6135,7 +7078,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             className: 'bqa-cta-btn danger',
             style: { display: 'none' },
             onClick: () => stopBatchRun('manual'),
-        }, [svgIcon('square', 12, 2.3), '急停 (Esc)']);
+        }, [svgIcon('square', 12, 2.3), t('btnStopEsc')]);
 
         const batchHero = el('div', { className: 'bqa-batch-hero' }, [
             el('div', { className: 'bqa-batch-top' }, [batchStatusText, batchProgressText]),
@@ -6144,102 +7087,102 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         ]);
 
         const batchMaxObj = createSegRow(
-            '每轮投递数量',
-            '每轮投满后自动收工或刷新接力下一轮',
+            t('optBatchMaxTitle'),
+            t('optBatchMaxDesc'),
             [
-                { value: '15', label: '15岗' },
-                { value: '25', label: '25岗' },
-                { value: '35', label: '35岗' },
-                { value: '50', label: '50岗' },
+                { value: '15', label: t('optBatchMaxUnit', { n: 15 }) },
+                { value: '25', label: t('optBatchMaxUnit', { n: 25 }) },
+                { value: '35', label: t('optBatchMaxUnit', { n: 35 }) },
+                { value: '50', label: t('optBatchMaxUnit', { n: 50 }) },
             ],
             String(config.batchMaxCount),
             (v) => { config.batchMaxCount = Number(v) || 25; persistConfig(); syncUiState(); }
         );
 
         const batchRoundObj = createSegRow(
-            '自动刷新轮数',
-            '>1 轮时每轮结束自动刷新页面拉新推荐流并接力续投',
+            t('optBatchRoundsTitle'),
+            t('optBatchRoundsDesc'),
             [
-                { value: '1', label: '1轮' },
-                { value: '2', label: '2轮' },
-                { value: '3', label: '3轮' },
-                { value: '4', label: '4轮' },
+                { value: '1', label: t('optBatchRoundUnit', { n: 1 }) },
+                { value: '2', label: t('optBatchRoundUnit', { n: 2 }) },
+                { value: '3', label: t('optBatchRoundUnit', { n: 3 }) },
+                { value: '4', label: t('optBatchRoundUnit', { n: 4 }) },
             ],
             String(config.batchRounds),
             (v) => { config.batchRounds = Number(v) || 1; persistConfig(); syncUiState(); }
         );
 
         const batchCooldownObj = createSegRow(
-            '轮间护号冷却',
-            '刷新切回原标签后的缓冲休息时间（期间随时可 Esc 取消）',
+            t('optBatchCooldownTitle'),
+            t('optBatchCooldownDesc'),
             [
-                { value: '10', label: '10秒' },
-                { value: '20', label: '20秒' },
-                { value: '45', label: '45秒' },
+                { value: '10', label: t('optBatchCooldownUnit', { n: 10 }) },
+                { value: '20', label: t('optBatchCooldownUnit', { n: 20 }) },
+                { value: '45', label: t('optBatchCooldownUnit', { n: 45 }) },
             ],
             String(config.batchRoundCooldownSec),
             (v) => { config.batchRoundCooldownSec = Number(v) || 20; persistConfig(); syncUiState(); }
         );
 
         const swBatchRestoreTabObj = createSwitchRow(
-            '刷新后自动归位原标签与地点',
-            '解决刷新跳回「推荐」或地点变回「全国」：自动切回原标签与城市再续投',
+            t('optBatchRestoreTabTitle'),
+            t('optBatchRestoreTabDesc'),
             config.batchRestoreExpectTab,
             (v) => { config.batchRestoreExpectTab = v; persistConfig(); syncUiState(); }
         );
 
         const batchSpeedObj = createSegRow(
-            '拟人随机节拍',
-            '双随机抖动 + 每 6~8 岗自动长停顿，绝非机器人等距点击',
+            t('optBatchSpeedTitle'),
+            t('optBatchSpeedDesc'),
             [
-                { value: 'safe', label: '护号(3.5-6.8秒)' },
-                { value: 'balanced', label: '平衡' },
-                { value: 'fast', label: '快速' },
+                { value: 'safe', label: t('optSpeedSafe') },
+                { value: 'balanced', label: t('optSpeedBalanced') },
+                { value: 'fast', label: t('optSpeedFast') },
             ],
             config.batchSpeed,
             (v) => { config.batchSpeed = v; persistConfig(); syncUiState(); }
         );
 
         const swBatchSkipZombieObj = createSwitchRow(
-            '跳过僵尸 HR',
-            '自动绕开「半年前活跃 / 年前活跃」等长期不登录的岗位',
+            t('optSkipZombieTitle'),
+            t('optSkipZombieDesc'),
             config.batchSkipInactiveHr,
             (v) => { config.batchSkipInactiveHr = v; persistConfig(); syncUiState(); }
         );
         const swBatchStrictHrObj = createSwitchRow(
-            '仅投本周内活跃 HR',
-            '更严格筛选：只投在线/刚刚/今日/昨日/3日内/本周活跃的 HR',
+            t('optStrictHrTitle'),
+            t('optStrictHrDesc'),
             config.batchStrictActiveHr,
             (v) => { config.batchStrictActiveHr = v; persistConfig(); syncUiState(); }
         );
         const swBatchDedupeCompObj = createSwitchRow(
-            '今日同公司去重',
-            '同一家公司今日/本轮只投 1 个岗位，防止连轰同一家 HR',
+            t('optDedupeCompTitle'),
+            t('optDedupeCompDesc'),
             config.batchDedupeCompany,
             (v) => { config.batchDedupeCompany = v; persistConfig(); syncUiState(); }
         );
         const swBatchPauseHiddenObj = createSwitchRow(
-            '切换标签页自动暂停',
-            '切去别的页面时自动暂停巡航，切回来自动续跑（防后台撞验证）',
+            t('optPauseHiddenTitle'),
+            t('optPauseHiddenDesc'),
             config.batchPauseOnHidden,
             (v) => { config.batchPauseOnHidden = v; persistConfig(); syncUiState(); }
         );
         const swBatchSimReadObj = createSwitchRow(
-            '拟人轻滚右侧 JD',
-            '投递前轻扫一下 JD（更像真人，且留给你一眼看清按 Esc 拦截的机会）',
+            t('optSimReadTitle'),
+            t('optSimReadDesc'),
             config.batchSimulateRead,
             (v) => { config.batchSimulateRead = v; persistConfig(); syncUiState(); }
         );
 
         const swBatchMatchJdObj = createSwitchRow(
-            '黑名单深度扫描职位描述（JD 正文）',
-            '开启后黑名单同时扫描标题、公司、标签与完整 JD 正文，精准拦截正文里隐藏的屏蔽词',
+            t('optMatchJdTitle'),
+            t('optMatchJdDesc'),
             config.batchMatchJdContent,
             (v) => { config.batchMatchJdContent = v; persistConfig(); syncUiState(); }
         );
         const swBatchIncludeJdObj = createSwitchRow(
-            '白名单同时扫描 JD 正文（宽松模式）',
-            '默认关闭＝白名单严格只匹配「岗位标题」更精准；开启后正文里出现必含词也会放行',
+            t('optIncludeJdTitle'),
+            t('optIncludeJdDesc'),
             config.batchIncludeMatchJd,
             (v) => { config.batchIncludeMatchJd = v; persistConfig(); syncUiState(); }
         );
@@ -6248,7 +7191,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             rows: '2',
             className: 'bqa-text-input',
             value: config.batchIncludeKw,
-            placeholder: '留空不限，例：前端, 后端, 运营, 架构（默认严格匹配岗位标题，命中任意即投）',
+            placeholder: t('phWhitelist'),
             onInput: () => { config.batchIncludeKw = batchIncludeInput.value.slice(0, 1000); persistConfig(); },
             onChange: () => { config.batchIncludeKw = batchIncludeInput.value.slice(0, 1000); persistConfig(); },
         });
@@ -6256,7 +7199,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             rows: '2',
             className: 'bqa-text-input',
             value: config.batchExcludeKw,
-            placeholder: '例：外包, 驻场, 电销, 高提成, 客服（标题/公司/标签/JD正文命中即跳过）',
+            placeholder: t('phBlacklist'),
             onInput: () => { config.batchExcludeKw = batchExcludeInput.value.slice(0, 1000); persistConfig(); },
             onChange: () => { config.batchExcludeKw = batchExcludeInput.value.slice(0, 1000); persistConfig(); },
         });
@@ -6284,7 +7227,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 const cTags = Array.from(c.querySelectorAll('.tag-list li, .job-card-footer span, .job-info span'))
                     .filter((n) => !isOwnUiNode(n) && n.children.length === 0)
                     .map((n) => normText(n.textContent))
-                    .filter((t) => t && t.length <= 20)
+                    .filter((txt) => txt && txt.length <= 20)
                     .join(' ');
                 const hNorm = normalizeForKeywordMatch(`${ci?.title || ''} ${ci?.company || ''} ${cTags}`);
                 const hComp = hNorm.replace(/\s+/g, '');
@@ -6298,14 +7241,28 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             }
 
             const jdText = detailInfo?.description || '';
-            const jdSnippet = jdText ? `${jdText.slice(0, 85)}${jdText.length > 85 ? '…' : ''}` : '（未抓到正文，请先点选左侧任意一个岗位）';
+            const jdSnippet = jdText ? `${jdText.slice(0, 85)}${jdText.length > 85 ? '…' : ''}` : t('kwCheckNoJdHint');
+            const incSuffix = incKws.length > 0 && !config.batchIncludeMatchJd
+                ? t('kwCheckListIncSuffix', { miss: listIncMiss })
+                : '';
             const lines = [
-                verdict.ok ? '✅ 实测判定：当前岗位【会投递】' : `⛔ 实测判定：当前岗位【会跳过】→ ${verdict.reason}`,
-                `当前岗位：${detailInfo?.title || cardInfo?.title || '未识别'} ｜ ${detailInfo?.company || cardInfo?.company || '未识别公司'}`,
-                `生效规则：白名单 ${incKws.length} 词（${config.batchIncludeMatchJd ? '标题+JD' : '仅标题'}） · 黑名单 ${excKws.length} 词（${config.batchMatchJdContent ? '含JD正文' : '仅标题'}）`,
-                `抓到 JD 正文：${jdText.length} 字（来源：${detailInfo?.descriptionSource || '未抓到'}）`,
-                `正文预览：${jdSnippet}`,
-                `左侧列表快检 (${cards.length} 张)：仅标题/公司/标签即命中黑名单 ${listExcHits} 张${incKws.length > 0 && !config.batchIncludeMatchJd ? ` · 标题不符白名单 ${listIncMiss} 张` : ''}`,
+                verdict.ok ? t('kwCheckPass') : t('kwCheckBlock', { reason: verdict.reason }),
+                t('kwCheckJobLine', {
+                    title: detailInfo?.title || cardInfo?.title || t('labelUnidentifiedJob'),
+                    company: detailInfo?.company || cardInfo?.company || t('labelUnidentifiedCompany'),
+                }),
+                t('kwCheckRuleLine', {
+                    inc: incKws.length,
+                    incScope: config.batchIncludeMatchJd ? t('diagScopeTitleJd') : t('diagScopeTitleOnly'),
+                    exc: excKws.length,
+                    excScope: config.batchMatchJdContent ? t('diagScopeWithJd') : t('diagScopeTitleOnly'),
+                }),
+                t('kwCheckJdLine', {
+                    len: jdText.length,
+                    src: detailInfo?.descriptionSource || t('descSrcNone'),
+                }),
+                t('kwCheckSnippetLine', { snippet: jdSnippet }),
+                t('kwCheckListLine', { total: cards.length, excHits: listExcHits, incSuffix }),
             ];
             kwCheckBox.textContent = lines.join('\n');
             kwCheckBox.className = `bqa-kw-check-box show ${verdict.ok ? 'hit-pass' : 'hit-block'}`;
@@ -6314,7 +7271,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const btnKwCheck = el('button', {
             type: 'button',
             className: 'bqa-kw-check-btn',
-            textContent: '🔍 实测当前岗位（深度透视 JD 抓取与关键词命中结果）',
+            textContent: t('btnKwSelfCheck'),
             onClick: runLiveKeywordSelfCheck,
         });
 
@@ -6338,11 +7295,11 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 swBatchMatchJdObj.row,
                 swBatchIncludeJdObj.row,
                 el('div', { className: 'bqa-field-block' }, [
-                    el('div', { className: 'bqa-row-title', textContent: '必含关键词（白名单 · 默认仅匹配岗位标题）' }),
+                    el('div', { className: 'bqa-row-title', textContent: t('lblWhitelist') }),
                     batchIncludeInput,
                 ]),
                 el('div', { className: 'bqa-field-block' }, [
-                    el('div', { className: 'bqa-row-title', textContent: '屏蔽关键词（黑名单 · 标题 / 公司 / 标签 / JD正文）' }),
+                    el('div', { className: 'bqa-row-title', textContent: t('lblBlacklist') }),
                     batchExcludeInput,
                 ]),
                 el('div', { className: 'bqa-field-block' }, [
@@ -6357,7 +7314,8 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         const searchInput = el('input', {
             type: 'text',
             className: 'bqa-search-input',
-            placeholder: '搜索已投职位 / 公司 / 城市...',
+            value: historySearch,
+            placeholder: t('histSearchPlaceholder'),
             onInput: () => {
                 historySearch = searchInput.value;
                 renderHistoryList();
@@ -6365,8 +7323,8 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         });
         const btnFilterToday = el('button', {
             type: 'button',
-            className: 'bqa-seg-btn active',
-            textContent: '今日',
+            className: `bqa-seg-btn${historyFilter === 'today' ? ' active' : ''}`,
+            textContent: t('histFilterToday'),
             onClick: () => {
                 historyFilter = 'today';
                 btnFilterToday.classList.add('active');
@@ -6376,8 +7334,8 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         });
         const btnFilterAll = el('button', {
             type: 'button',
-            className: 'bqa-seg-btn',
-            textContent: '全部',
+            className: `bqa-seg-btn${historyFilter === 'all' ? ' active' : ''}`,
+            textContent: t('histFilterAll'),
             onClick: () => {
                 historyFilter = 'all';
                 btnFilterAll.classList.add('active');
@@ -6395,35 +7353,35 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             histList,
             el('div', { className: 'bqa-btn-grid' }, [
                 el('button', { type: 'button', className: 'bqa-action-btn', onClick: exportHistoryCsv }, [
-                    svgIcon('download', 13, 2), '导出表格（Excel 可用）',
+                    svgIcon('download', 13, 2), t('btnExportCsv'),
                 ]),
                 el('button', {
                     type: 'button',
                     className: 'bqa-action-btn',
                     onClick: () => {
                         if (historyList.length === 0) return;
-                        if (!window.confirm(`确定清空全部 ${historyList.length} 条本地投递账本记录吗？（不会影响 BOSS 聊天记录）`)) return;
+                        if (!window.confirm(t('confirmClearLedger', { count: historyList.length }))) return;
                         historyList = [];
                         rebuildAppliedKeys();
                         persistHistory();
                         decorateAppliedCards();
                         renderHistoryList();
-                        showToast({ kind: 'info', title: '已清空本地投递账本', duration: 1800 });
+                        showToast({ kind: 'info', title: t('toastLedgerCleared'), duration: 1800 });
                     },
-                }, [svgIcon('trash', 13, 2), '清空本地账本']),
+                }, [svgIcon('trash', 13, 2), t('btnClearLedger')]),
             ]),
         ]);
 
         // --- Pane 3: 快捷键与诊断 ---
         const diagBox = el('div', { className: 'bqa-diag-box' });
         const kbdItems = [
-            ['Enter / D', '原生「立即沟通」并自动滑向下一岗'],
-            ['J / →', '跳过当前岗位，滑向下一岗'],
-            ['K / ←', '滑回上一岗重新查看'],
-            ['S', '原生收藏 / 取消收藏当前岗位'],
-            ['Shift + 点击', '临时放行原弹窗，直接进入聊天'],
-            ['Esc', '批量巡航中即时急停 / 关闭面板'],
-            ['Alt + B', '呼出 / 收起本控制台'],
+            ['Enter / D', t('kbdApplyDesc')],
+            ['J / →', t('kbdNextDesc')],
+            ['K / ←', t('kbdPrevDesc')],
+            ['S', t('kbdFavDesc')],
+            [t('kbdShiftKey'), t('kbdShiftDesc')],
+            ['Esc', t('kbdEscDesc')],
+            ['Alt + B', t('kbdPanelDesc')],
         ];
         const paneDiag = el('div', { className: 'bqa-pane' }, [
             el('div', { className: 'bqa-section' }, [
@@ -6435,19 +7393,26 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             diagBox,
             el('div', { className: 'bqa-btn-grid' }, [
                 el('button', { type: 'button', className: 'bqa-action-btn', onClick: exportHistoryJson }, [
-                    svgIcon('download', 13, 2), '导出完整备份',
+                    svgIcon('download', 13, 2), t('btnExportJson'),
                 ]),
                 el('button', {
                     type: 'button',
                     className: 'bqa-action-btn',
                     onClick: () => {
+                        const prevUiLang = config.uiLang;
+                        const prevLoc = resolveUiLocale();
                         config = sanitizeConfig(DEFAULT_CONFIG);
                         persistConfig();
-                        syncUiState();
-                        decorateAppliedCards();
-                        showToast({ kind: 'info', title: '已恢复推荐默认配置', duration: 1800 });
+                        if (prevUiLang !== config.uiLang || prevLoc !== resolveUiLocale()) {
+                            rebuildUiForLocale(true);
+                        } else {
+                            syncUiState();
+                            decorateAppliedCards();
+                            registerMenuCommands();
+                        }
+                        showToast({ kind: 'info', title: t('toastConfigReset'), duration: 1800 });
                     },
-                }, [svgIcon('rotateCcw', 13, 2), '恢复默认配置']),
+                }, [svgIcon('rotateCcw', 13, 2), t('btnResetConfig')]),
             ]),
         ]);
 
@@ -6456,32 +7421,35 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 el('div', { className: 'bqa-brand' }, [
                     el('div', { className: 'bqa-brand-badge' }, [svgIcon('zap', 16, 2.3)]),
                     el('div', {}, [
-                        el('div', { className: 'bqa-brand-title', textContent: `BOSS 极速原生海投引擎 v${VERSION}` }),
-                        el('div', { className: 'bqa-brand-sub', textContent: '100% 原生通道 · 零闪烁留页 · 自动下一岗' }),
+                        el('div', { className: 'bqa-brand-title', textContent: t('panelTitle', { version: VERSION }) }),
+                        el('div', { className: 'bqa-brand-sub', textContent: t('panelSub') }),
                     ]),
                 ]),
                 el('button', {
                     type: 'button',
                     className: 'bqa-close-btn',
-                    title: '关闭 (Esc)',
+                    title: t('btnCloseEsc'),
                     onClick: closePanel,
                 }, [svgIcon('x', 16, 2.2)]),
             ]),
             el('div', { className: 'bqa-stats-strip' }, [
-                el('div', { className: 'bqa-stat-card' }, [statToday, el('div', { className: 'bqa-stat-lbl', textContent: '今日投递' })]),
-                el('div', { className: 'bqa-stat-card' }, [statTotal, el('div', { className: 'bqa-stat-lbl', textContent: '累计投递' })]),
-                el('div', { className: 'bqa-stat-card' }, [statAdvance, el('div', { className: 'bqa-stat-lbl', textContent: '自动连滑' })]),
+                el('div', { className: 'bqa-stat-card' }, [statToday, el('div', { className: 'bqa-stat-lbl', textContent: t('statToday') })]),
+                el('div', { className: 'bqa-stat-card' }, [statTotal, el('div', { className: 'bqa-stat-lbl', textContent: t('statTotal') })]),
+                el('div', { className: 'bqa-stat-card' }, [statAdvance, el('div', { className: 'bqa-stat-lbl', textContent: t('statAdvance') })]),
             ]),
             el('div', { className: 'bqa-tabs' }, [tabEngine, tabBatch, tabHistory, tabDiag]),
             el('div', { className: 'bqa-body' }, [paneEngine, paneBatch, paneHistory, paneDiag]),
         ]);
 
-        // 点击面板外部自动收起
-        document.addEventListener('mousedown', (e) => {
-            if (!panel.classList.contains('open')) return;
-            if (root.contains(e.target)) return;
-            closePanel();
-        });
+        // 点击面板外部自动收起（全局仅绑定一次，避免语言重建重复监听）
+        if (!panelOutsideClickBound) {
+            panelOutsideClickBound = true;
+            document.addEventListener('mousedown', (e) => {
+                if (!uiRefs || !uiRefs.panel.classList.contains('open')) return;
+                if (uiRefs.root.contains(e.target)) return;
+                closePanel();
+            });
+        }
 
         root.appendChild(dock);
         root.appendChild(panel);
@@ -6536,6 +7504,7 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
             swBatchRestoreTab: swBatchRestoreTabObj.switchEl,
             pacingBtns: pacingObj.btns,
             toastPosBtns: toastPosObj.btns,
+            uiLangBtns: uiLangObj.btns,
             batchMaxBtns: batchMaxObj.btns,
             batchRoundBtns: batchRoundObj.btns,
             batchCooldownBtns: batchCooldownObj.btns,
@@ -6559,37 +7528,37 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         menuIds = [];
 
         try {
-            menuIds.push(GM_registerMenuCommand('⚙️ 打开 BOSS 极速海投控制台 (Alt+B)', () => openPanel('engine')));
+            menuIds.push(GM_registerMenuCommand(t('menuOpenPanel'), () => openPanel('engine')));
             menuIds.push(GM_registerMenuCommand(
-                isBatchActive() ? '⏹️ 紧急停止批量巡航 (Esc)' : '🚀 打开安全拟人批量巡航面板',
+                isBatchActive() ? t('menuStopBatch') : t('menuOpenBatch'),
                 () => {
                     if (isBatchActive()) stopBatchRun('manual');
                     else openPanel('batch');
                 }
             ));
             menuIds.push(GM_registerMenuCommand(
-                config.enabled ? '🟢 零闪烁自动留页：已开启（点击暂停）' : '⚪ 零闪烁自动留页：已暂停（点击开启）',
+                config.enabled ? t('menuAutoStayOn') : t('menuAutoStayOff'),
                 () => {
                     config.enabled = !config.enabled;
                     persistConfig();
                     syncUiState();
                     registerMenuCommands();
-                    showToast({ kind: 'info', title: config.enabled ? '已开启零闪烁自动留页' : '已暂停自动留页', duration: 1800 });
+                    showToast({ kind: 'info', title: config.enabled ? t('toastMenuStayOn') : t('toastMenuStayOff'), duration: 1800 });
                 }
             ));
             menuIds.push(GM_registerMenuCommand(
-                config.autoAdvance ? '⚡ 投完自动滑到下一岗：已开启' : '⏸️ 投完自动滑到下一岗：已关闭',
+                config.autoAdvance ? t('menuAutoAdvanceOn') : t('menuAutoAdvanceOff'),
                 () => {
                     config.autoAdvance = !config.autoAdvance;
                     persistConfig();
                     syncUiState();
                     registerMenuCommands();
-                    showToast({ kind: 'info', title: config.autoAdvance ? '已开启：投完自动下一岗' : '已关闭：仅静默留页', duration: 1800 });
+                    showToast({ kind: 'info', title: config.autoAdvance ? t('toastMenuAdvanceOn') : t('toastMenuAdvanceOff'), duration: 1800 });
                 }
             ));
-            menuIds.push(GM_registerMenuCommand('📋 查看投递账本 / 导出表格', () => openPanel('history')));
+            menuIds.push(GM_registerMenuCommand(t('menuOpenLedger'), () => openPanel('history')));
             menuIds.push(GM_registerMenuCommand(
-                config.showFloatingDock ? '👁️ 隐藏左下角悬浮胶囊' : '👁️ 显示左下角悬浮胶囊',
+                config.showFloatingDock ? t('menuHideDock') : t('menuShowDock'),
                 () => {
                     config.showFloatingDock = !config.showFloatingDock;
                     persistConfig();
@@ -6608,10 +7577,16 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                 try {
                     const parsed = typeof val === 'string' ? JSON.parse(val) : val;
                     if (parsed && parsed.__tab === TAB_ID) return;
+                    const prevUiLang = config.uiLang;
+                    const prevLocale = lastResolvedLocale;
                     config = sanitizeConfig(unwrapEnvelope(parsed));
-                    decorateAppliedCards();
-                    syncUiState();
-                    registerMenuCommands();
+                    if (prevUiLang !== config.uiLang || prevLocale !== resolveUiLocale()) {
+                        rebuildUiForLocale(true);
+                    } else {
+                        decorateAppliedCards();
+                        syncUiState();
+                        registerMenuCommands();
+                    }
                 } catch (_) { }
             });
             GM_addValueChangeListener(KEYS.HISTORY, (_k, _old, val, remote) => {
@@ -6710,6 +7685,11 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
         document.addEventListener('click', onGlobalCaptureClick, true);
         window.addEventListener('keydown', onEmergencyEscKeyDown, true);
         document.addEventListener('keydown', onGlobalKeyDown, false);
+        window.addEventListener('languagechange', () => {
+            if (config.uiLang === 'auto' && resolveUiLocale() !== lastResolvedLocale) {
+                rebuildUiForLocale(true);
+            }
+        });
         document.addEventListener('visibilitychange', () => {
             if (!config.batchPauseOnHidden) return;
             if (document.visibilityState !== 'visible') {
