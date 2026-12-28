@@ -12,7 +12,7 @@
 
 <br />
 
-[![一键安装油猴脚本](https://img.shields.io/badge/⚡_一键安装油猴脚本-v2.1.9-00bebd?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)
+[![一键安装油猴脚本](https://img.shields.io/badge/⚡_一键安装油猴脚本-v2.2.0-00bebd?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)
 &nbsp;
 [![开源非商用协议](https://img.shields.io/badge/协议-免费开源_·_禁止商用-f59e0b?style=for-the-badge)](#-开源协议与非商用声明)
 &nbsp;
@@ -112,7 +112,7 @@ flowchart LR
 ### 第二步：一键安装本脚本（推荐，支持自动检测更新）
 点击下方链接，在弹出的油猴页面直接点击 **「安装」** 即可：
 
-👉 **[⚡ 点击这里一键安装 BOSS直聘极速原生海投引擎 (v2.1.9)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)**
+👉 **[⚡ 点击这里一键安装 BOSS直聘极速原生海投引擎 (v2.2.0)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)**
 
 ### 备选：手动复制安装
 1. 点击打开仓库里的 [`boss-ultimate-quick-apply.user.js`](./boss-ultimate-quick-apply.user.js)，复制全部代码；
@@ -189,17 +189,5 @@ flowchart LR
 本脚本仅作为浏览器端交互效率辅助工具用于学习交流与个人求职提效，**完全在本地浏览器运行，不收集、不上传任何个人隐私、简历或账号信息**。使用本脚本时请遵守目标网站的服务条款并合理控制操作频率；因滥用或违反平台规则导致的一切后果由使用者自行承担。
 
 ---
-
-<div align="center">
-
-<sub>搜索关键词：BOSS直聘油猴脚本 · BOSS直聘自动投递 · 留在此页自动关闭 · BOSS直聘海投神器 · 自动打招呼跳过已沟通 · 批量投递简历</sub>
-
-<br /><br />
-
-如果这个脚本帮你省下了几百次无意义的「留在此页」点击，祝你早日拿到心仪好工作 🎉
-
-**欢迎顺手点亮右上角 ⭐ 收藏（Star）支持中文开源！**
-
-</div>
 
 仓库维护者 [@yinglongwu0222](https://github.com/yinglongwu0222)
