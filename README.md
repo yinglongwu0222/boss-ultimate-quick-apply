@@ -12,7 +12,7 @@
 
 <br />
 
-[![一键安装油猴脚本](https://img.shields.io/badge/⚡_一键安装油猴脚本-v2.2.0-00bebd?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)
+[![一键安装油猴脚本](https://img.shields.io/badge/⚡_一键安装油猴脚本-v2.3.0-00bebd?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)
 &nbsp;
 [![开源非商用协议](https://img.shields.io/badge/协议-免费开源_·_禁止商用-f59e0b?style=for-the-badge)](#-开源协议与非商用声明)
 &nbsp;
@@ -112,7 +112,7 @@ flowchart LR
 ### 第二步：一键安装本脚本（推荐，支持自动检测更新）
 点击下方链接，在弹出的油猴页面直接点击 **「安装」** 即可：
 
-👉 **[⚡ 点击这里一键安装 BOSS直聘极速原生投递辅助引擎 (v2.2.0)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)**
+👉 **[⚡ 点击这里一键安装 BOSS直聘极速原生投递辅助引擎 (v2.3.0)](https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js)**
 
 ### 备选：手动复制安装
 1. 点击打开仓库里的 [`boss-ultimate-quick-apply.user.js`](./boss-ultimate-quick-apply.user.js)，复制全部代码；

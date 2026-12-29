@@ -1,5 +1,9 @@
 # 更新日志
 
+## v2.3.0（2026-12-29）
+- **油猴菜单一键主动检查更新**：
+  - 在油猴扩展菜单新增中英双语「🔄 检查更新 / 🔄 Check for Updates」命令，点击后按需检查 `raw.githubusercontent.com` 最新版本（零后台自动请求），发现新版本时在原生 Toast 中提供「立即更新」按钮一键拉起脚本管理器更新页。
+
 ## v2.2.0（2026-12-27）
 - **中英双语界面与系统默认自动检测**：
   - 新增完整中英双语国际化引擎（`Auto / English / 简体中文`），默认 `uiLang: 'auto'` 自动跟随操作系统/浏览器首选语言（`navigator.languages` / `navigator.language`），并监听 `languagechange` 动态响应系统语言切换。

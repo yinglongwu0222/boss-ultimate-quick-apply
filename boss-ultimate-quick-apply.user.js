@@ -3,7 +3,7 @@
 // @name:zh-CN   BOSS直聘极速原生海投引擎（零闪烁留页 · 自动下一岗 · 多轮刷新接力巡航）
 // @name:zh      BOSS直聘极速原生海投引擎（零闪烁留页 · 自动下一岗 · 多轮刷新接力巡航）
 // @namespace    https://boss-quickapply.ultimate.dev/
-// @version      2.2.0
+// @version      2.3.0
 // @description  Native quick-apply & multi-round cruise engine for BOSS Zhipin (zhipin.com): 100% official "Apply" channel with zero forged requests; pre-paint zero-flicker auto "Stay on Page"; smooth auto-advance to next job with centered scroll, lazy-loading & JD scroll reset; humanized multi-round Batch Cruise (1–4 rounds, auto-reload relay with automatic Expect/Industry tab & city filter restore, between-round cooldown, HR activity & JD keyword funnel, instant captcha/limit circuit breaker, auto-pause on tab switch, Esc emergency stop & live decision log); Shift+Click direct chat, conflict-free hotkeys, local application ledger with CSV/JSON export, adaptive light/dark theme, and EN/ZH bilingual UI following system language.
 // @description:zh-CN  BOSS直聘原生海投效率油猴脚本：100% 走官方原生「立即沟通」通道与风控签名，零伪造请求；首帧前同步隐形拦截「已向BOSS发送消息」弹窗并触发原生「留在此页」，肉眼零闪烁；投递确认后自动丝滑切至左侧下一岗位、居中跟滚、触底懒加载、右侧职位详情回顶；内置「安全拟人多轮批量巡航」引擎（每轮 15~50 岗、支持 1~4 轮自动刷新接力、刷新后精准归位原期望/行业标签与地点筛选、轮间护号冷却、僵尸HR/关键词/同公司去重漏斗、验证码/上限瞬时硬熔断、切页自动暂停、Esc 急停、透明流水日志）；支持 Shift+点击直达聊天、零冲突键盘流、投递账本与表格/备份导出、自适应深浅双主题及中英双语（默认跟随系统语言）。
 // @description:zh     BOSS直聘原生海投效率油猴脚本：100% 走官方原生「立即沟通」通道与风控签名，零伪造请求；首帧前同步隐形拦截「已向BOSS发送消息」弹窗并触发原生「留在此页」，肉眼零闪烁；投递确认后自动丝滑切至左侧下一岗位、居中跟滚、触底懒加载、右侧职位详情回顶；内置「安全拟人多轮批量巡航」引擎（每轮 15~50 岗、支持 1~4 轮自动刷新接力、刷新后精准归位原期望/行业标签与地点筛选、轮间护号冷却、僵尸HR/关键词/同公司去重漏斗、验证码/上限瞬时硬熔断、切页自动暂停、Esc 急停、透明流水日志）；支持 Shift+点击直达聊天、零冲突键盘流、投递账本与表格/备份导出、自适应深浅双主题及中英双语（默认跟随系统语言）。
@@ -25,7 +25,10 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_addValueChangeListener
 // @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @grant        unsafeWindow
+// @connect      raw.githubusercontent.com
 // ==/UserScript==
 
 (function () {
@@ -44,7 +47,9 @@
      * 0. 全局常量、默认配置、安全校验与零 innerHTML DOM/SVG 构建引擎
      * ========================================================================= */
 
-    const VERSION = '2.2.0';
+    const VERSION = '2.3.0';
+    const UPDATE_SCRIPT_URL = 'https://raw.githubusercontent.com/yinglongwu0222/boss-ultimate-quick-apply/main/boss-ultimate-quick-apply.user.js';
+    const UPDATE_HOMEPAGE_URL = 'https://github.com/yinglongwu0222/boss-ultimate-quick-apply';
     const STORAGE_MISSING = '__BQA_MISSING_SENTINEL__';
     const RELAY_SESSION_KEY = '__boss_ult_v2_relay__';
     const RELAY_TTL_MS = 180 * 1000;
@@ -475,6 +480,15 @@
             menuOpenLedger: '📋 View Application Ledger / Export CSV',
             menuHideDock: '👁️ Hide Floating Capsule Dock',
             menuShowDock: '👁️ Show Floating Capsule Dock',
+            menuCheckUpdates: '🔄 Check for Updates',
+            updateChecking: 'Checking GitHub for updates...',
+            updateUpToDate: 'Already up to date (v{ver})',
+            updateAvailableTitle: 'New version v{latest} available',
+            updateAvailableSub: 'Current v{current} → Click Update Now to install',
+            updateActionNow: 'Update Now',
+            updateActionGitHub: 'GitHub',
+            updateFailed: 'Update check failed (network error or timeout)',
+            updateUnsupported: 'Userscript manager does not support update checks',
         },
         zh: {
             timeJustNow: '刚刚',
@@ -851,6 +865,15 @@
             menuOpenLedger: '📋 查看投递账本 / 导出表格',
             menuHideDock: '👁️ 隐藏左下角悬浮胶囊',
             menuShowDock: '👁️ 显示左下角悬浮胶囊',
+            menuCheckUpdates: '🔄 检查更新',
+            updateChecking: '正在检查 GitHub 最新版本…',
+            updateUpToDate: '当前已是最新版本（v{ver}）',
+            updateAvailableTitle: '发现新版本 v{latest}',
+            updateAvailableSub: '当前 v{current} → 点击立即更新触发管理器安装',
+            updateActionNow: '立即更新',
+            updateActionGitHub: '打开 GitHub',
+            updateFailed: '检查更新失败（网络异常或超时）',
+            updateUnsupported: '当前脚本管理器不支持在线检查更新',
         },
     });
 
@@ -7566,7 +7589,111 @@ html[data-boss-ult-theme="light"] #boss-ult-toast-host {
                     registerMenuCommands();
                 }
             ));
+            menuIds.push(GM_registerMenuCommand(t('menuCheckUpdates'), checkForScriptUpdates));
         } catch (_) { }
+    }
+
+    let updateCheckInFlight = false;
+
+    function compareSemverStrings(a, b) {
+        const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+        const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+        const len = Math.max(pa.length, pb.length, 3);
+        for (let i = 0; i < len; i++) {
+            const va = pa[i] || 0;
+            const vb = pb[i] || 0;
+            if (va !== vb) return va > vb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    function parseRemoteUserscriptVersion(sourceText) {
+        if (typeof sourceText !== 'string' || !sourceText) return null;
+        const match = sourceText.slice(0, 4096).match(/^\s*\/\/\s*@version\s+v?(\d+(?:\.\d+){1,3})\b/mi);
+        return match ? match[1] : null;
+    }
+
+    function openUpdateUrl(url) {
+        try {
+            if (typeof GM_openInTab === 'function') {
+                GM_openInTab(url, { active: true, insert: true, setParent: true });
+                return;
+            }
+        } catch (_) { }
+        try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) { }
+    }
+
+    function checkForScriptUpdates() {
+        if (updateCheckInFlight) {
+            showToast({ kind: 'info', title: t('updateChecking'), duration: 1800 });
+            return;
+        }
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            showToast({
+                kind: 'warn',
+                title: t('updateUnsupported'),
+                actions: [{ label: t('updateActionGitHub'), primary: true, onClick: () => openUpdateUrl(UPDATE_HOMEPAGE_URL) }],
+                duration: 6000,
+            });
+            return;
+        }
+        updateCheckInFlight = true;
+        showToast({ kind: 'info', title: t('updateChecking'), duration: 2200 });
+        try {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: `${UPDATE_SCRIPT_URL}?t=${Date.now()}`,
+                timeout: 10000,
+                headers: { 'Cache-Control': 'no-cache' },
+                onload(resp) {
+                    updateCheckInFlight = false;
+                    const remoteVer = (resp && resp.status >= 200 && resp.status < 300)
+                        ? parseRemoteUserscriptVersion(resp.responseText)
+                        : null;
+                    if (!remoteVer) {
+                        showToast({
+                            kind: 'warn',
+                            title: t('updateFailed'),
+                            actions: [{ label: t('updateActionGitHub'), onClick: () => openUpdateUrl(UPDATE_HOMEPAGE_URL) }],
+                            duration: 5000,
+                        });
+                        return;
+                    }
+                    if (compareSemverStrings(remoteVer, VERSION) > 0) {
+                        showToast({
+                            kind: 'success',
+                            title: t('updateAvailableTitle', { latest: remoteVer }),
+                            subtitle: t('updateAvailableSub', { current: VERSION }),
+                            actions: [{ label: t('updateActionNow'), primary: true, onClick: () => openUpdateUrl(UPDATE_SCRIPT_URL) }],
+                            duration: 9000,
+                        });
+                    } else {
+                        showToast({ kind: 'success', title: t('updateUpToDate', { ver: VERSION }), duration: 2800 });
+                    }
+                },
+                onerror() {
+                    updateCheckInFlight = false;
+                    showToast({
+                        kind: 'warn',
+                        title: t('updateFailed'),
+                        actions: [{ label: t('updateActionGitHub'), onClick: () => openUpdateUrl(UPDATE_HOMEPAGE_URL) }],
+                        duration: 5000,
+                    });
+                },
+                ontimeout() {
+                    updateCheckInFlight = false;
+                    showToast({
+                        kind: 'warn',
+                        title: t('updateFailed'),
+                        actions: [{ label: t('updateActionGitHub'), onClick: () => openUpdateUrl(UPDATE_HOMEPAGE_URL) }],
+                        duration: 5000,
+                    });
+                },
+            });
+        } catch (_) {
+            updateCheckInFlight = false;
+            showToast({ kind: 'warn', title: t('updateFailed'), duration: 4000 });
+        }
     }
 
     function setupCrossTabSync() {
